@@ -99,6 +99,12 @@ With the journal on and the [Two-Factor](https://wordpress.org/plugins/two-facto
 
 A `login.success` marked `second_factor: pending` only means the password was right: `login.second_factor_passed` says the visitor got in. A refused second factor is `login.second_factor_failed`, no longer `login.failed`: **update any alert or filter that counts `login.failed`**.
 
+## Multisite
+
+The screen is in the network administration, under **Settings**, for super administrators only. The files and the scan are shared by every site; the audit is that of one site.
+
+From Hornet 0.11, the **Journal** tab shows the journals of all the sites together, newest first, with the site of each line and a site filter. Each site's own `journal` settings and retention apply: a site whose journal is off is left out. It reads up to 100 sites together and 1,000 events deep, and says when it stops or cannot read a site. The [README](https://github.com/Pollora/hornet#multisite) has the scope of each feature.
+
 ## The scan needs the scheduled tasks
 
 **Scan now** and a scheduled scan run in WordPress's scheduled tasks. Pollora sets `DISABLE_WP_CRON`, so the server runs them (see [Schedule Events](schedule-events.md)):
@@ -120,4 +126,4 @@ wp hornet unlock --all           # lift every login lock
 
 ## Limits
 
-Translations are machine-made. Hornet has not been verified on a multisite network. Hornet is not a firewall, nor a signature-based malware scanner.
+Translations are machine-made. Multisite was tried on sub-directory and sub-domain networks, not on a large one. Hornet is not a firewall, nor a signature-based malware scanner.
