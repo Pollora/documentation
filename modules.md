@@ -66,7 +66,7 @@ A layer added later uses nwidart's own generators: `php artisan module:make-prov
 | The asset is not one digest: empty, a web page, several entries, more than 4 KiB | Refused |
 | No release, or no `module.sha256` asset (a `404` from github.com) | Extracted, **with a warning** |
 | No version asked for, and the tag list cannot be read: network error, any status other than `200` and `404` (`403` and `429` of the rate limit, `5xx`), or an answer that is not a list of tags | Refused, nothing is downloaded |
-| No version asked for, and GitHub says there is no usable tag (none listed, or a `404`): the default branch is downloaded | Extracted, **with a warning** |
+| No version asked for, and GitHub says there is no usable tag (none listed, no name usable as a tag, or a `404`): the default branch is downloaded | Extracted, **with a warning** |
 
 "Refused" means that nothing is extracted and no temporary file is left. The commands then do what they do after any failed download: `pollora:make:module` and `pollora:make:plugin` write the template bundled with the framework, after printing why; `pollora:make:theme` fails. The warning is printed by the command and written to the application log.
 
