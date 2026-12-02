@@ -2,7 +2,7 @@
 
 [`pollora/hornet`](https://github.com/Pollora/hornet) audits a site, scans it, and tells what to fix and how. It runs on Pollora, on a classic WordPress and on Bedrock. It reads and reports: nothing is hardened, sent or changed until you ask for it.
 
-> Version 0.11: the settings, commands, hooks and abilities can still change before 1.0.
+> Version 0.12: the settings, commands, hooks and abilities can still change before 1.0.
 
 ## Install
 
@@ -99,6 +99,27 @@ With the journal on and the [Two-Factor](https://wordpress.org/plugins/two-facto
 
 A `login.success` marked `second_factor: pending` only means the password was right: `login.second_factor_passed` says the visitor got in. A refused second factor is `login.second_factor_failed`, no longer `login.failed`: **update any alert or filter that counts `login.failed`**.
 
+## Notifications
+
+Hornet can tell you when the audit finds something new, by mail, Slack, Teams, Discord, Telegram, ntfy, a signed webhook or PagerDuty. Nothing is sent until you list a channel:
+
+```php
+'notifications' => [
+    'schedule' => 'daily',   // off, hourly, twicedaily, daily
+    'channels' => [
+        'team' => ['type' => 'mail', 'to' => ['team@example.com'], 'min_severity' => 'critical', 'digest' => 'weekly'],
+        'on-call' => ['type' => 'pagerduty', 'routing_key' => ['env' => 'HORNET_PAGERDUTY_ROUTING_KEY']],
+    ],
+],
+```
+
+From Hornet 0.12:
+
+- **Periodic summary.** A channel with `'digest' => 'daily'` or `'weekly'` also gets, with the first scheduled audit of the day or week, every open finding, what is new, what now passes and how many checks could not be verified. It is off by default.
+- **PagerDuty.** One incident per finding and site, for `high` and `critical` unless the channel sets its `min_severity`. `routing_key` is the key of an Events API v2 integration; add `'eu' => true` for the EU region. Hornet does not resolve incidents: resolve them in PagerDuty. This channel takes no summary.
+
+The [README](https://github.com/Pollora/hornet#notifications) has the options of each channel, the cooldown, the rate limit and the retries.
+
 ## Multisite
 
 The screen is in the network administration, under **Settings**, for super administrators only. The files and the scan are shared by every site; the audit is that of one site.
@@ -122,6 +143,7 @@ wp hornet status                 # the audit
 wp hornet scan                   # the scan, in one go
 wp hornet server-config nginx    # rules for the web server (apache, htaccess too); printed, never written
 wp hornet unlock --all           # lift every login lock
+wp hornet notify test team       # a test message to one channel
 ```
 
 ## Limits
