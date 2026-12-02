@@ -65,11 +65,24 @@ A layer added later uses nwidart's own generators: `php artisan module:make-prov
 | The asset cannot be read: network error, `403`, `429`, `5xx`, a failed redirect | Refused |
 | The asset is not one digest: empty, a web page, several entries, more than 4 KiB | Refused |
 | No release, or no `module.sha256` asset (a `404` from github.com) | Extracted, **with a warning** |
-| A branch is downloaded: the repository has no usable tag, or the tag list could not be read | Extracted, **with a warning** |
+| No version asked for, and the tag list cannot be read: network error, any status other than `200` and `404` (`403` and `429` of the rate limit, `5xx`), or an answer that is not a list of tags | Refused, nothing is downloaded |
+| No version asked for, and GitHub says there is no usable tag (none listed, or a `404`): the default branch is downloaded | Extracted, **with a warning** |
 
-"Refused" means that nothing of the archive is extracted and the temporary file is deleted. The commands then do what they do after any failed download: `pollora:make:module` and `pollora:make:plugin` write the template bundled with the framework, after printing why; `pollora:make:theme` fails. The warning is printed by the command and written to the application log.
+"Refused" means that nothing is extracted and no temporary file is left. The commands then do what they do after any failed download: `pollora:make:module` and `pollora:make:plugin` write the template bundled with the framework, after printing why; `pollora:make:theme` fails. The warning is printed by the command and written to the application log.
 
 In your own code, `ModuleDownloader::downloadAndExtract()` throws a `ModuleException` when it refuses an archive, and `integrityWarning()` returns why the last one was not verified, or `null` when it was.
+
+#### When the tag list cannot be read
+
+Without `--repo-version`, the framework asks the GitHub API for the tags of the repository to pick the highest version. If GitHub refuses or fails to answer, it does not install the default branch instead, since no checksum covers a branch. The most common cause is the rate limit of the API for requests without credentials (60 per hour and per IP address), which shared networks and CI runners reach quickly.
+
+Retry later, or ask for an explicit version: `--repo-version=v1.2.0` needs no tag list, and its checksum is checked as usual.
+
+```shell
+php artisan pollora:make:theme my-theme --repository=owner/repo --repo-version=v1.2.0
+```
+
+`pollora:install` runs `pollora:make:theme`: if the theme is refused there, create it afterwards with that command.
 
 #### Publishing a checksum
 
@@ -91,7 +104,7 @@ Creating the release with its asset leaves no moment where the release is public
 - It detects an archive that is not the one the author hashed: a tag moved to other code, or an archive altered or damaged on the way.
 - It is **not a signature**. Someone who controls the repository, or an account allowed to edit its releases, can publish a matching checksum for any code.
 - It cannot require a checksum. Removing the asset turns a refusal into a warning.
-- A branch has no release, so it is never verified. This includes the case where GitHub refuses the list of tags (a rate limit for instance) and the default branch is downloaded instead: read the warning, or pass `--repo-version`, which needs no list.
+- A branch has no release, so it is never verified. It is only downloaded when the repository has no usable tag.
 - GitHub does not guarantee that the bytes of the archive it generates for a tag never change. If they do, the installation is refused until the author hashes the new archive and replaces the asset (`gh release upload "$tag" module.sha256 --clobber`).
 - No credential is sent: only public repositories can be downloaded, as before.
 - It covers this download only, not a module installed with Composer.
