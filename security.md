@@ -2,7 +2,7 @@
 
 [`pollora/hornet`](https://github.com/Pollora/hornet) audits a site, scans it, and tells what to fix and how. It runs on Pollora, on a classic WordPress and on Bedrock. It reads and reports: nothing is hardened, sent or changed until you ask for it.
 
-> Version 0.12: the settings, commands, hooks and abilities can still change before 1.0.
+> Version 0.13: the settings, commands, hooks and abilities can still change before 1.0.
 
 ## Install
 
@@ -99,6 +99,18 @@ With the journal on and the [Two-Factor](https://wordpress.org/plugins/two-facto
 
 A `login.success` marked `second_factor: pending` only means the password was right: `login.second_factor_passed` says the visitor got in. A refused second factor is `login.second_factor_failed`, no longer `login.failed`: **update any alert or filter that counts `login.failed`**.
 
+## Content-Security-Policy reports
+
+From Hornet 0.13, the reports of your policy can be collected on the site itself:
+
+```php
+'headers' => [
+    'csp' => ['policy' => "default-src 'self'", 'collect_reports' => true],
+],
+```
+
+It is **off until you turn it on**, because it opens an address anybody can write to. Only counts are kept, by directive and refused source (a keyword, a scheme or an origin), never a path, a query string or an IP address, for 30 days by default (`report_retention_days`, 1 to 90). It cannot be combined with `report_uri`. Read them with `wp hornet csp list`, or in the **CSP reports** tab of the screen. The [README](https://github.com/Pollora/hornet#collecting-the-policy-reports) gives the limits.
+
 ## Notifications
 
 Hornet can tell you when the audit finds something new, by mail, Slack, Teams, Discord, Telegram, ntfy, a signed webhook or PagerDuty. Nothing is sent until you list a channel:
@@ -144,6 +156,7 @@ wp hornet scan                   # the scan, in one go
 wp hornet server-config nginx    # rules for the web server (apache, htaccess too); printed, never written
 wp hornet unlock --all           # lift every login lock
 wp hornet notify test team       # a test message to one channel
+wp hornet csp list               # the counts of the policy reports
 ```
 
 ## Limits
