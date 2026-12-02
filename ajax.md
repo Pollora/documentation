@@ -173,8 +173,12 @@ In `pollora/ajax` 1.x, an action that chose nothing ran **without a check**. Fro
 While migrating, the `pollora/ajax/nonce_by_default` filter turns the default off for the actions that did not choose. Each one is then reported through `_doing_it_wrong()`:
 
 ```php
-add_filter('pollora/ajax/nonce_by_default', '__return_false');
+add_filter('pollora/ajax/nonce_by_default', static fn (): bool => false);
 ```
+
+Use a closure, or a `#[Filter]` class: in a Pollora application, `__return_false` is not loaded yet when `#[Ajax]` actions are registered on `admin-ajax.php`, and registering them fails.
+
+> Use `pollora/ajax` 1.3.1 or 2.0.1 or later: earlier versions fail to register some `#[Ajax]` actions on `admin-ajax.php`.
 
 Add it before the actions are registered. It receives the action name as its second argument, only a strict `false` turns the check off, and it never overrides `requireNonce()` or `withoutNonce()`. It reopens those actions to cross-site request forgery: use it to migrate, not as a setting. If your code already hooks this filter and returns `false` for some actions, those stay unchecked in 2.0.
 
