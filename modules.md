@@ -50,9 +50,51 @@ Other options: `--description`, `--author`, `--no-enable`, `--no-npm`, `--reposi
 
 #### Template version
 
-`--repo-version` takes a plain tag name of the template repository: it starts with a letter or a digit and holds only letters, digits, `.`, `_`, `-` and `+` (`v1.2.0`, `1.0.0-beta.1` and `release-2024` are valid). The framework downloads `archive/refs/tags/<tag>.zip`, so a branch name has never worked. A value with `..`, a `/`, a space, a `?` or a line break is refused with an `Invalid version tag` error before anything is downloaded. `pollora:make:theme` and `pollora:make:plugin` read `--repo-version` the same way.
+`--repo-version` takes a plain tag name of the template repository: it starts with a letter or a digit and holds only letters, digits, `.`, `_`, `-` and `+` (`v1.2.0`, `1.0.0-beta.1` and `release-2024` are valid). The framework downloads `archive/refs/tags/<tag>.zip`, so a branch name has never worked. A value with `..`, a `/`, a space, a `?` or a line break is refused with an `Invalid version tag` error before anything is downloaded. `pollora:make:theme` and `pollora:make:plugin` read `--repo-version` the same way. The archive of a tag is [verified](#verifying-the-download) against the checksum its author publishes, when there is one.
 
 A layer added later uses nwidart's own generators: `php artisan module:make-provider PortfolioServiceProvider Portfolio`, `module:make-migration`, and so on.
+
+### Verifying the download
+
+`pollora:make:module`, `pollora:make:theme` and `pollora:make:plugin` download a template repository from GitHub. Its author can publish a SHA-256 next to a release; the framework then extracts the archive only if it matches.
+
+| What GitHub answers | What happens |
+| --- | --- |
+| The release has a `module.sha256` asset and it matches | The archive is extracted |
+| The asset does not match | Refused |
+| The asset cannot be read: network error, `403`, `429`, `5xx`, a failed redirect | Refused |
+| The asset is not one digest: empty, a web page, several entries, more than 4 KiB | Refused |
+| No release, or no `module.sha256` asset (a `404` from github.com) | Extracted, **with a warning** |
+| A branch is downloaded: the repository has no usable tag, or the tag list could not be read | Extracted, **with a warning** |
+
+"Refused" means that nothing of the archive is extracted and the temporary file is deleted. The commands then do what they do after any failed download: `pollora:make:module` and `pollora:make:plugin` write the template bundled with the framework, after printing why; `pollora:make:theme` fails. The warning is printed by the command and written to the application log.
+
+In your own code, `ModuleDownloader::downloadAndExtract()` throws a `ModuleException` when it refuses an archive, and `integrityWarning()` returns why the last one was not verified, or `null` when it was.
+
+#### Publishing a checksum
+
+The asset is named `module.sha256` and holds the SHA-256 of the archive GitHub serves at `archive/refs/tags/<tag>.zip`, as **one** line of `sha256sum` or `shasum -a 256` output (the file name on the line is ignored), or as the 64 hexadecimal characters alone. Hash that archive, not one built on your machine with `git archive` or `zip`.
+
+With the tag already pushed:
+
+```shell
+tag=v1.2.0
+curl -fsSL "https://github.com/owner/repo/archive/refs/tags/$tag.zip" -o "$tag.zip"
+sha256sum "$tag.zip" > module.sha256        # macOS: shasum -a 256 "$tag.zip" > module.sha256
+gh release create "$tag" module.sha256 --verify-tag --generate-notes
+```
+
+Creating the release with its asset leaves no moment where the release is public without its checksum. For a release that already exists, use `gh release upload "$tag" module.sha256`.
+
+#### What it protects against, and what it does not
+
+- It detects an archive that is not the one the author hashed: a tag moved to other code, or an archive altered or damaged on the way.
+- It is **not a signature**. Someone who controls the repository, or an account allowed to edit its releases, can publish a matching checksum for any code.
+- It cannot require a checksum. Removing the asset turns a refusal into a warning.
+- A branch has no release, so it is never verified. This includes the case where GitHub refuses the list of tags (a rate limit for instance) and the default branch is downloaded instead: read the warning, or pass `--repo-version`, which needs no list.
+- GitHub does not guarantee that the bytes of the archive it generates for a tag never change. If they do, the installation is refused until the author hashes the new archive and replaces the asset (`gh release upload "$tag" module.sha256 --clobber`).
+- No credential is sent: only public repositories can be downloaded, as before.
+- It covers this download only, not a module installed with Composer.
 
 ### `module:make`
 
