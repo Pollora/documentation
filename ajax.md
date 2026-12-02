@@ -189,6 +189,8 @@ add_filter('pollora/ajax/nonce_by_default', fn (bool $verify, string $action): b
 
 It receives the action name as its second argument, only a strict `false` turns the check off, and it never overrides `requireNonce()` or `withoutNonce()`. An action left unchecked is open to cross-site request forgery: use this to migrate, not as a setting.
 
+Use a closure, or a `#[Filter]` class: in a Pollora application, WordPress helpers such as `__return_false` are not loaded yet when `#[Ajax]` actions are registered on `admin-ajax.php`, and registering them fails. Use `pollora/ajax` 1.3.1 or 2.0.1 or later: earlier versions fail to register some `#[Ajax]` actions there.
+
 ### Verify it yourself
 
 The handler can still check the nonce on its own, with `check_ajax_referer()`:
