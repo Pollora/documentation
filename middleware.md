@@ -52,7 +52,7 @@ A marked response is sent `private, no-cache, must-revalidate`:
 - a `no-store` response stays `no-store`;
 - `Expires`, `CDN-Cache-Control` and `Surrogate-Control` are removed, as is a `Cache-Control` sent with PHP's `header()`.
 
-The filter applies to the routes that go through this middleware. It is available from the framework release that follows v13.44.0.
+The filter applies to the routes that go through this middleware. It is available from `pollora/framework` 13.45.0.
 
 ### Body classes on Laravel routes
 
