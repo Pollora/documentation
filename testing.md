@@ -14,7 +14,7 @@ A Pollora project is tested with [Pest](https://pestphp.com), which runs on PHPU
 
 ## The runner and `composer test`
 
-Since v13.43.0 the skeleton requires `pestphp/pest` in `require-dev`, next to `phpunit/phpunit`, Mockery and Faker. Its own tests are written in Pest (`it()`, `expect()`), and `tests/Pest.php` binds `Tests\TestCase` to every test under `tests/Feature`, so a Pest feature test boots the application and WordPress without extending anything. Test classes written for PHPUnit (`extends TestCase`, `test_*` methods) still run under `php artisan test`: the skeleton's `Feature/Routing` tests are such classes. Two PHPUnit features do not work under Pest, see [Why it runs in its own process](#why-it-runs-in-its-own-process).
+Since v13.43.0 the skeleton requires `pestphp/pest` in `require-dev`, next to `phpunit/phpunit`, Mockery and Faker. Its own tests are written in Pest (`it()`, `expect()`), and `tests/Pest.php` binds `Tests\TestCase` to every test under `tests/Feature`, so a Pest feature test boots the application and WordPress without extending anything. Test classes written for PHPUnit (`extends TestCase`, `test_*` methods) still run under `php artisan test`. Process isolation does not work under Pest: see [Why it runs in its own process](#why-it-runs-in-its-own-process).
 
 `composer test` clears the configuration cache, then runs Laravel's test command:
 
@@ -163,18 +163,21 @@ The base class does what a web request does. It sets `REQUEST_URI` and the serve
 Two details:
 
 - Put the attributes on the test class itself. Placed on an abstract base class, they were not applied: the tests of a class extending it shared one process.
-- Instead of attributes, PHPUnit's `--process-isolation` option runs every test in its own process. It is slower.
+- Instead of attributes, `vendor/bin/phpunit --process-isolation` runs every test in its own process. It is slower.
+- Pest has no process isolation. `php artisan test --process-isolation` and `vendor/bin/pest --process-isolation` stop with `The [--process-isolation] option is not supported`, `->runInSeparateProcess()` is an undefined method on a Pest test, and with `processIsolation="true"` in `phpunit.xml` the tests fail with a PHP parse error in the child process.
 
 #### Hooks outlive the test that registered them
 
-WordPress hooks are globals too: the callbacks that a test registers on `$wp_filter` stay in the process after the test ends. Each test gets a new application container, but those callbacks keep resolving their services from the new one, which may not have them. A test that fires WordPress actions or filters then fails depending on what ran before it. Two feature tests show it:
+WordPress hooks are globals too. Each feature test gets a new application, but WordPress is loaded once per process, and the callbacks that an application registered stay in `$wp_filter` after Laravel has flushed it at the end of its test. When a later test fires the hook, a callback of the first application asks that flushed container for a service. Two feature tests show it:
 
 ```php
 // tests/Feature/FirstTest.php: any test that boots the application
 it('boots the application', function (): void {
     expect(function_exists('post_type_exists'))->toBeTrue();
 });
+```
 
+```php
 // tests/Feature/FooterTest.php
 it('runs the footer hooks', function (): void {
     ob_start();
@@ -185,15 +188,95 @@ it('runs the footer hooks', function (): void {
 });
 ```
 
-`FooterTest` passes when it runs alone. Run after `FirstTest` it fails with `Target [Pollora\Theme\Domain\Contracts\ThemeJsonResolverInterface] is not instantiable.`, thrown from `do_action()` through `WP_Hook::apply_filters()`. The message does not point at the cause, and the test passes alone, so it looks flaky.
+`FooterTest` passes when it runs alone. Run after `FirstTest` it fails with `Target [Pollora\Theme\Domain\Contracts\ThemeJsonResolverInterface] is not instantiable.`, thrown from `do_action()` through `WP_Hook::apply_filters()`. The message does not point at the cause, and the test passes alone, so it looks flaky. A hook a test adds itself also stays: two tests that each call `Action::add('my_event', …)` with the same handler make the second one run it twice.
 
-What to do:
+There are three ways around it.
 
-- Test a hook class by calling its method directly, as in `(new ShowBanner())->handleWpFooter()`, instead of firing `do_action()`. This does not meet the problem.
-- A test that must fire the action goes in a PHPUnit class with `#[RunTestsInSeparateProcesses]` and `#[PreserveGlobalState(false)]`, run by `vendor/bin/phpunit` like `UnknownUrlTest` above.
-- Under Pest (`php artisan test`, `vendor/bin/pest`) process isolation is not available: `--process-isolation` stops with `The [--process-isolation] option is not supported`, and `->runInSeparateProcess()` does not exist on a Pest test. `processIsolation="true"` in `phpunit.xml` makes the child processes fail with a parse error.
+**Call the method, not the hook.** `(new ShowBanner())->handleWpFooter()` fires no action and does not meet the problem.
 
-The tests in the next section call neither `wp()` nor `define()`, and ran in the suite's process.
+**Remove the hooks after each test.** This works under Pest. Put it in the skeleton's `tests/TestCase.php`, which `tests/Pest.php` binds to every test under `tests/Feature`:
+
+```php
+// tests/TestCase.php
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Pollora\Hook\Domain\Contract\Action;
+use Pollora\Hook\Domain\Contract\Filter;
+
+abstract class TestCase extends BaseTestCase
+{
+    private array $wordPressHooks = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->wordPressHooks = array_map(fn ($hook) => clone $hook, $GLOBALS['wp_filter'] ?? []);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->wordPressHooks !== []) {
+            // Drops what the test added.
+            $GLOBALS['wp_filter'] = $this->wordPressHooks;
+
+            // Drops what its application registered through Action and Filter, #[Action] and #[Filter] included.
+            foreach ([Action::class, Filter::class] as $contract) {
+                foreach ($this->app->make($contract)->all() as $hook => $registrations) {
+                    foreach ($registrations as $registration) {
+                        remove_filter($hook, $registration['callback'], $registration['priority']);
+                    }
+                }
+            }
+
+            $this->wordPressHooks = [];
+        }
+
+        parent::tearDown();
+    }
+}
+```
+
+It is not a full isolation. Know its limits:
+
+- A callback that a boot adds with WordPress's own `add_action()` or `add_filter()` stays. On a fresh skeleton v13.45.0 five remain per application, added by the framework and its packages on `init`, `wp_head`, `admin_notices`, `network_admin_notices` and `template_include`. Firing `wp_head` and `admin_notices` and applying `template_include` in later tests raised no error. The same `add_action()` in your own service provider would stay too.
+- A hook registered through the `Action` or `Filter` facade by a file that PHP loads only once, such as a must-use plugin, is removed after the first test and does not come back. One added by such a file with `add_action()` stays.
+- Only `$wp_filter` is handled: `did_action()` counts, constants and other globals carry over.
+
+**Run the test in its own process.** For a clean WordPress in each test, write a PHPUnit class with the two attributes, outside the suites of `phpunit.xml`, and run it with `vendor/bin/phpunit tests/Isolated`, like `UnknownUrlTest` above:
+
+```php
+// tests/Isolated/FooterTest.php
+namespace Tests\Isolated;
+
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Tests\TestCase;
+
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
+final class FooterTest extends TestCase
+{
+    public function test_the_application_boots(): void
+    {
+        $this->assertTrue(function_exists('post_type_exists'));
+    }
+
+    public function test_the_footer_hooks_run(): void
+    {
+        ob_start();
+        do_action('wp_footer');
+        ob_end_clean();
+
+        $this->assertTrue(true);
+    }
+}
+```
+
+Without the two attributes the second test fails with the error above. `composer test` does not run this directory: add `vendor/bin/phpunit tests/Isolated` to your CI job. To keep Pest syntax, the other option is one `php artisan test <file>` run per file; tests of the same file still share a process.
 
 ## Fakes and helpers
 
@@ -203,41 +286,41 @@ The tests in the next section call neither `wp()` nor `define()`, and ran in the
 | Scheduler | `Schedule::fake()` records events and attaches no handler; `assertScheduled()`, `assertScheduledTimes()`, `assertNotScheduled()`, `assertNothingScheduled()`; `Schedule::reset()` brings the real driver back | [Scheduling, Testing](schedule-events.md#testing) |
 | Options | `Pollora\Option\Domain\Contract\OptionRepositoryInterface` (`get`, `store`, `update`, `delete`, `exists`), to mock or to replace | [Options, Unit Testing](options.md#unit-testing) |
 
-The two fakes work in a feature test with the skeleton's `Tests\TestCase`, with no `wp()` call. This test queues an asynchronous action and checks it without running it, then runs it:
+The two fakes work in a feature test, with no `wp()` call. This test queues an asynchronous action and checks it without running it, then runs it (`SyncToCrm` and `SendDigest` below are classes of your own with a `handle()` method):
 
 ```php
+// tests/Feature/SyncToCrmTest.php
+use App\Crm\SyncToCrm;
 use Pollora\Hook\Async\Async;
 use Pollora\Hook\Async\AsyncPayload;
 use Pollora\Support\Facades\Action;
-use Tests\TestCase;
 
-class SyncToCrmTest extends TestCase
-{
-    public function test_the_handler_is_queued_then_run(): void
-    {
-        $fake = Async::fake();
-        Action::add('my_event', [SyncToCrm::class, 'handle'])->async()->delay(60);
+it('queues the handler, then runs it', function (): void {
+    $fake = Async::fake();
+    Action::add('my_event', [SyncToCrm::class, 'handle'])->async()->delay(60);
 
-        do_action('my_event', 7);
+    do_action('my_event', 7);
 
-        Async::assertDispatched(SyncToCrm::class, fn (AsyncPayload $payload, int $delay): bool => $delay === 60);
-        Async::assertDispatchedTimes(SyncToCrm::class, 1);
+    Async::assertDispatched(SyncToCrm::class, fn (AsyncPayload $payload, int $delay): bool => $delay === 60);
+    Async::assertDispatchedTimes(SyncToCrm::class, 1);
 
-        $fake->runDispatched();
-    }
-}
+    $fake->runDispatched();
+});
 ```
+
+The test registers a hook: a second test registering the same handler on `my_event` fails with `was dispatched 2 time(s) instead of 1`, unless the hooks are [removed after each test](#hooks-outlive-the-test-that-registered-them) or the two use different hook names.
 
 `runDispatched()` is a method of the object `Async::fake()` returns, not of the `Async` class.
 
 For the scheduler:
 
 ```php
+// tests/Feature/DigestTest.php
+use App\Crm\SendDigest;
 use Pollora\Schedule\Event;
 use Pollora\Schedule\Schedule;
 
-public function test_a_digest_is_scheduled(): void
-{
+it('schedules a digest', function (): void {
     Schedule::fake();
 
     Schedule::once('send_digest')->in(minutes: 10)->with(['user' => 42])->call(SendDigest::class);
@@ -246,7 +329,7 @@ public function test_a_digest_is_scheduled(): void
     Schedule::assertNotScheduled('send_survey');
 
     Schedule::reset();
-}
+});
 ```
 
 Call `Schedule::reset()` at the end of a test that faked the scheduler: the fake stays in place until it is reset.
