@@ -160,7 +160,7 @@ The base class does what a web request does. It sets `REQUEST_URI` and the serve
 
 `WP_USE_THEMES` is a PHP constant, and a constant is defined once per process. The first test to define it, or to let the framework define it, decides the value for every test after it. The same goes for the other WordPress constants and globals and the files WordPress has loaded. `#[RunTestsInSeparateProcesses]` starts a new PHP process for each test of the class, with `#[PreserveGlobalState(false)]` so the child does not inherit the parent's globals. The framework's own test of the WordPress constants, `tests/Unit/WordPress/BootstrapEnvironmentTest.php`, uses these two attributes for the same reason.
 
-Two details:
+Three details:
 
 - Put the attributes on the test class itself. Placed on an abstract base class, they were not applied: the tests of a class extending it shared one process.
 - Instead of attributes, `vendor/bin/phpunit --process-isolation` runs every test in its own process. It is slower.
@@ -242,7 +242,7 @@ abstract class TestCase extends BaseTestCase
 
 It is not a full isolation. Know its limits:
 
-- A callback that a boot adds with WordPress's own `add_action()` or `add_filter()` stays. On a fresh skeleton v13.45.0 five remain per application, added by the framework and its packages on `init`, `wp_head`, `admin_notices`, `network_admin_notices` and `template_include`. Firing `wp_head` and `admin_notices` and applying `template_include` in later tests raised no error. The same `add_action()` in your own service provider would stay too.
+- A callback that a boot adds with WordPress's own `add_action()` or `add_filter()` stays. On a fresh skeleton v13.45.0 five remain per application, added by the framework and its packages on `init`, `wp_head`, `admin_notices`, `network_admin_notices` and `template_include`. Firing `init`, `wp_head`, `admin_notices` and `network_admin_notices` and applying `template_include` in later tests raised no error. (In a console test, `wp_head` also needs the server variables that `WordPressTestCase` sets: without them WordPress stops with `Undefined array key "SERVER_NAME"`.) The same `add_action()` in your own service provider would stay too.
 - A hook registered through the `Action` or `Filter` facade by a file that PHP loads only once, such as a must-use plugin, is removed after the first test and does not come back. One added by such a file with `add_action()` stays.
 - Only `$wp_filter` is handled: `did_action()` counts, constants and other globals carry over.
 
@@ -276,7 +276,7 @@ final class FooterTest extends TestCase
 }
 ```
 
-Without the two attributes the second test fails with the error above. `composer test` does not run this directory: add `vendor/bin/phpunit tests/Isolated` to your CI job. To keep Pest syntax, the other option is one `php artisan test <file>` run per file; tests of the same file still share a process.
+With the skeleton's unchanged `TestCase` and without the two attributes, the second test fails with the error above. `composer test` does not run this directory: add `vendor/bin/phpunit tests/Isolated` to your CI job. To keep Pest syntax, the other option is one `php artisan test <file>` run per file; tests of the same file still share a process.
 
 ## Fakes and helpers
 
