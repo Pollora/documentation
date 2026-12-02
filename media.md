@@ -139,7 +139,7 @@ A size is made at upload only if it is declared `eager()`. The others are made t
 - **S3 or compatible service behind a CDN.** The origin of the CDN for the library is the site: one rule at the CDN, and PHP sees each file only the first time.
 - **S3 without a CDN.** There is no fallback: declare the sizes you use `eager()` and run `pollora:media:thumbs:warm`. The URL stays the same.
 
-What the URL says is not trusted: a size is made only if it is declared and signed. Before anything is made, without asking the disk: the name is one of a declared size, the signature is the one the site would have made, the extension is an image's. The signature is an HMAC bound to the original, to the name of the size and to its fingerprint (fit, dimensions, format, quality), so it cannot be reused for another image or another size. Then, against the original: its dimensions are those the name gives (they are imposed by the geometry of the declared size, nobody can name a size of their own), it is not private, it is not a GIF. A request that fails a check gets a `404` and costs nothing.
+What the URL says is not trusted: a size is made only if it is declared and signed. Before anything is made, without asking the disk: the name is one of a declared size, the signature is the one the site would have made, the extension is an image's. The signature is an HMAC bound to the original, to the name of the size and to its fingerprint (fit, dimensions, format, quality), so it cannot be reused for another image or another size. Then, against the original, for a size already made too: it is still there and it is not private. Before a size is made: the dimensions of the original give those of the name (they are imposed by the geometry of the declared size, nobody can name a size of their own), and it is not a GIF. A request that fails a check gets a `404` and costs nothing.
 
 A size name that carries a control character, above all a trailing newline, is a `404` too: it used to get past the name checks (the `$` of a pattern matches before a final newline) and end in a `500` at the storage. The route and the name parser now anchor their patterns strictly.
 
@@ -164,7 +164,7 @@ php artisan pollora:media:thumbs:prune             # a dry run
 php artisan pollora:media:thumbs:prune --execute
 ```
 
-`prune` only considers files named the way the module names its sizes, next to an original that is still there: what WordPress or a plugin made is left alone. `pollora:doctor` reports a declaration that cannot make a size, and a format the image editor of the server cannot write (GD and Imagick write WebP; AVIF depends on the server).
+`prune` only considers files named the way the module names its sizes, next to an original that is still there: what WordPress or a plugin made is left alone. On a network, run it from the main site only: it looks at the whole library. `pollora:doctor` reports a declaration that cannot make a size, and a format the image editor of the server cannot write (GD and Imagick write WebP; AVIF depends on the server).
 
 ### Signing key
 
@@ -245,9 +245,59 @@ php artisan pollora:media:files 42                  # the original, the sizes an
 add_filter('pollora/media/is_private', fn (bool $private, int $id) => get_post_meta($id, 'invoice', true) !== '', 10, 2);
 ```
 
+Every file of a private media is private on the disk: the original of any type (PDF, archive, video, audio included), its sizes, what WordPress keeps of an image before its edit, and the new media the block editor saves a crop or a rotation as. A file written for a media that is already private is made private when the metadata of the media is saved.
+
 The signature is made by the Laravel disk (`temporaryUrl()`): an S3 pre-signed URL for S3 and compatible services. A disk that cannot sign, such as a plain local disk, serves the plain URL of a private media instead of a broken one, and `pollora:doctor` says so: a private media needs an object store, or a signature of your own through the `pollora/media/signed_url` filter.
 
+Visibility is the one the disk keeps for each file (on S3, the ACL of the object). A bucket with ACLs disabled, a bucket policy or a CDN that makes every object public, or a provider without object ACLs keeps a private media readable by its plain URL.
+
 The module's actions reach Laravel as events, for an audit or to purge a CDN: `Pollora\Media\Domain\Events\MediaStored`, `MediaDeleted` and `MediaVisibilityChanged`.
+
+### Who WordPress tells about a private media
+
+WordPress shows a media attached to no post to anyone, with its URL. Pollora keeps a private media to the users who can upload files (`upload_files`, the ones the media library shows every media to) and to whoever can edit that media:
+
+- over REST, `/wp/v2/media/{id}` answers `401` (not logged in) or `403`, and the collection leaves the media out, an `_embed` included;
+- the attachment page, its embed and its feed are not found, however the request names the media, and WordPress does not redirect to its slug or its file (one exception: a request to `wp-trackback.php` that names the media can still redirect to its slug, where nothing is found);
+- oEmbed does not answer about it.
+
+WordPress also renders any shortcode a signed-in user sends to `admin-ajax.php?action=parse-media-shortcode`: only whoever can upload files, or edit the post the request names, gets an answer.
+
+This is not access control over the content that uses the media: a published page that displays a private media hands its signed URL to every visitor, and so does a theme or a plugin that lists attachments. Whoever can write content, a contributor included, can display a private media in it by its id. A headless front-end that reads private media over REST has to authenticate. With a `pollora/media/is_private` rule, the totals of a REST collection (`X-WP-Total`) still count the media the rule hides.
+
+WPGraphQL is not covered.
+
+### Upgrading to 0.10.1 (security release)
+
+Every version of `pollora/media` before 0.10.1 is affected. `composer update pollora/media` brings 0.10.1 with `pollora/framework` 13.43.3 or later; on an older framework, update both (`composer update pollora/framework pollora/media --with-all-dependencies`). WordPress 6.2 or later is required.
+
+**The update changes nothing on the disk by itself**: before 0.10.1, some files of private media were left public. Make each private media private again, which can be repeated. With WP-CLI (the loops were run without Laravel):
+
+```bash
+# The media flagged private, the trashed ones included
+for id in $(wp post list --post_type=attachment --post_status=inherit,private,trash --meta_key=_pollora_media_private --meta_value=1 --field=ID); do
+  wp pollora media visibility "$id" --private || echo "Not repaired: media $id"
+done
+
+# Only with a `pollora/media/is_private` rule
+for id in $(wp post list --post_type=attachment --post_status=inherit,private,trash --field=ID); do
+  if wp pollora media files "$id" | grep "Media $id is private" > /dev/null; then
+    wp pollora media visibility "$id" --private || echo "Not repaired: media $id"
+  fi
+done
+```
+
+A file reported as not changed is missing from the disk, or is still as it was: check it. Then run `wp pollora media thumbs prune`, and `--execute` once the list is right (the files of the sizes changed or removed since), and purge the CDN.
+
+Other changes to know about:
+
+- on a network, a site other than the main one gets no declared size, only the sizes of WordPress and the original; its fallback route serves nothing and `thumbs prune` refuses to run there. Run the loops once per site (`--url=<site>`), and `thumbs prune` from the main site only. A media of the main site whose files are private by mistake (a media of another site with the same file names was made private before 0.10.1) is restored with `wp pollora media visibility <id> --public`;
+- for a user without `upload_files` who cannot edit it, a private media answers `401` or `403` over REST and `404` on its attachment page, embed, feed and oEmbed;
+- the shortcode preview (`parse-media-shortcode`) is refused to a user without `upload_files` who names no post they can edit;
+- a network whose deleted site has the whole library as its uploads keeps the files on the disk;
+- a size whose original is no longer on the disk is a `404`;
+- the list of files of a media is larger (files kept from before an edit, companions, the file of a media that is not an image), including what `pollora/media/deleted` and `MediaDeleted` receive;
+- `visibility` may report a failure, and exit with `1`, for a file WordPress still records that is no longer on the disk.
 
 ## Commands
 
