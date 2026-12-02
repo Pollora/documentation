@@ -1,10 +1,10 @@
 # AJAX
 
-Pollora provides two ways to register WordPress AJAX handlers: the **imperative `Ajax` facade** and the **declarative `#[Ajax]` attribute**. Both default to logged-in users only and verify a [nonce](#nonces-and-csrf) before your handler runs (security-by-default, `pollora/ajax` 2.0), and both can require a [capability](#capabilities-who-may-do-it).
+Pollora provides two ways to register WordPress AJAX handlers: the **imperative `Ajax` facade** and the **declarative `#[Ajax]` attribute**. Both default to logged-in users only, can verify a [nonce](#nonces-and-csrf) before your handler runs (by default with `pollora/ajax` 2.0 alone; in a Pollora project once you turn the setting on), and both can require a [capability](#capabilities-who-may-do-it).
 
-> **In a Pollora project, this is not in effect yet.** The framework still requires `pollora/ajax: ^1.3`, which runs an action that chose nothing **without a nonce check**. Until the framework accepts 2.0, declare `nonce: true` (or `requireNonce()`) on every action that needs the protection: it works in both versions. What this page says about the default applies to `pollora/ajax` 2.0 installed on its own.
+> **In a Pollora project, the nonce check is a setting.** The framework accepts `pollora/ajax` 2.0 but, so that an update refuses no request, an action that chose nothing still runs **without a nonce check** until you set `pollora.ajax.nonce_by_default` to `true` (see [Turn the check on for every action](#turn-the-check-on-for-every-action)). Projects created from the skeleton set it. What this page says about the default describes that setting on; an action that declares `nonce: true` (or `requireNonce()`) is protected either way.
 
-> **Coming from `pollora/ajax` 1.x?** An action that chose nothing ran without a nonce check. It is now refused with a `403` unless the request carries one: see [Upgrading from 1.x](#upgrading-from-1x).
+> **Coming from `pollora/ajax` 1.x?** An action that chose nothing runs without a nonce check until you turn the setting on, and is refused with a `403` unless the request carries a nonce once you do: see [Upgrading from 1.x](#upgrading-from-1x).
 
 ## Imperative API (Facade)
 
@@ -25,7 +25,7 @@ By default, this registers `wp_ajax_my_action` **only** — the handler is restr
 ### Targeting Users
 
 ```php
-// Default — logged-in users only (wp_ajax_*), nonce verified
+// Default — logged-in users only (wp_ajax_*)
 Ajax::listen('my_action', function () {
     wp_send_json_success(['user' => wp_get_current_user()->display_name]);
 });
@@ -120,7 +120,7 @@ A nonce proves where a request comes from, **not that the user may act**: any lo
 
 ## Nonces and CSRF
 
-An AJAX request carries the visitor's cookies, so a page of another site can make a logged-in visitor's browser send it. A nonce, a token WordPress creates for a user and an action, tells a request your own page sent from one it did not. Pollora verifies it before your handler runs, for every audience, unless the action says it takes none.
+An AJAX request carries the visitor's cookies, so a page of another site can make a logged-in visitor's browser send it. A nonce, a token WordPress creates for a user and an action, tells a request your own page sent from one it did not. Pollora verifies it before your handler runs, for every audience, unless the action says it takes none (for an action that says nothing, when `pollora.ajax.nonce_by_default` is `true`).
 
 ### Verify the nonce
 
@@ -151,7 +151,18 @@ The nonce is read from `_ajax_nonce`, then `_wpnonce`, in the request, as `check
 
 ### An action that does not choose
 
-An action that says neither `requireNonce()` nor `withoutNonce()` (`nonce: null`, the default of the attribute) verifies a nonce named after the action. There is nothing to add for the common case.
+An action that says neither `requireNonce()` nor `withoutNonce()` (`nonce: null`, the default of the attribute) verifies a nonce named after the action when `pollora.ajax.nonce_by_default` is `true`, and runs without a check when it is not (the default of the framework, and of a project that was not created from the skeleton recently). With `WP_DEBUG` on, each action left unchecked is reported through `_doing_it_wrong()`.
+
+#### Turn the check on for every action
+
+```php
+// config/pollora/ajax.php
+return [
+    'nonce_by_default' => true,
+];
+```
+
+Before you do, give each action its nonce or `withoutNonce()` (see [Upgrading from 1.x](#upgrading-from-1x)): a request without a valid nonce is then refused with a `403`. The setting never changes an action that calls `requireNonce()` or `withoutNonce()`.
 
 ### Actions open to guests
 
@@ -164,19 +175,19 @@ For a public or cached endpoint, say `withoutNonce()`. **On `forAllUsers()` this
 
 ### Upgrading from 1.x
 
-In `pollora/ajax` 1.x, an action that chose nothing ran **without a check**. From 2.0 it refuses a request without a valid nonce. For each such action:
+In `pollora/ajax` 1.x, an action that chose nothing ran **without a check**. A Pollora project keeps that behaviour when it updates to `pollora/ajax` 2.0: nothing is refused until you set `pollora.ajax.nonce_by_default` to `true`. To get there, for each action that did not choose:
 
 1. Your own page sends the request: create the nonce with `wp_create_nonce('action_name')` and send it in `_ajax_nonce` (or `_wpnonce`).
-2. No nonce makes sense (public read, cached page, beacon, signed webhook): declare `withoutNonce()` or `nonce: false`. Both can be done before upgrading.
+2. No nonce makes sense (public read, cached page, beacon, signed webhook): declare `withoutNonce()` or `nonce: false`. Both can be done before turning the setting on.
 3. A form already has a nonce of another name: `requireNonce('that_name')` or `nonce: 'that_name'`.
 
-While migrating, the `pollora/ajax/nonce_by_default` filter turns the default off for the actions that did not choose. Each one is then reported through `_doing_it_wrong()`:
+With `WP_DEBUG` on (`APP_DEBUG` in a Pollora project), the actions that still chose nothing are listed through `_doing_it_wrong()`, outside AJAX requests. To spare only some of them once the setting is on, add your own filter after the framework's, which answers at priority 1:
 
 ```php
-add_filter('pollora/ajax/nonce_by_default', '__return_false');
+add_filter('pollora/ajax/nonce_by_default', fn (bool $verify, string $action): bool => $action !== 'legacy_action', 10, 2);
 ```
 
-Add it before the actions are registered. It receives the action name as its second argument, only a strict `false` turns the check off, and it never overrides `requireNonce()` or `withoutNonce()`. It reopens those actions to cross-site request forgery: use it to migrate, not as a setting. If your code already hooks this filter and returns `false` for some actions, those stay unchecked in 2.0.
+It receives the action name as its second argument, only a strict `false` turns the check off, and it never overrides `requireNonce()` or `withoutNonce()`. An action left unchecked is open to cross-site request forgery: use this to migrate, not as a setting.
 
 ### Verify it yourself
 
