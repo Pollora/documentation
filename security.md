@@ -109,7 +109,7 @@ From Hornet 0.13, the reports of your policy can be collected on the site itself
 ],
 ```
 
-It is **off until you turn it on**, because it opens an address anybody can write to. Only counts are kept, by directive and refused source (a keyword, a scheme or an origin), never a path, a query string or an IP address, for 30 days by default (`report_retention_days`, 1 to 90). It cannot be combined with `report_uri`. Read them with `wp hornet csp list`, or in the **CSP reports** tab of the screen. The [README](https://github.com/Pollora/hornet#collecting-the-policy-reports) gives the limits.
+It is **off until you turn it on**, because it opens an address anybody can write to. Only counts are kept, by directive and refused source (a keyword, a scheme or an origin), never a path, a query string or an IP address, for 30 days by default (`report_retention_days`, 1 to 90). Chromium, Firefox and WebKit are read, each in its own way of writing a report (from Hornet 0.13.1 for WebKit, the engine of Safari: earlier versions refused its reports). It cannot be combined with `report_uri`. Read them with `wp hornet csp list`, or in the **CSP reports** tab of the screen. The [README](https://github.com/Pollora/hornet#collecting-the-policy-reports) gives the limits.
 
 ## Notifications
 
@@ -157,6 +157,7 @@ wp hornet server-config nginx    # rules for the web server (apache, htaccess to
 wp hornet unlock --all           # lift every login lock
 wp hornet notify test team       # a test message to one channel
 wp hornet csp list               # the counts of the policy reports
+wp hornet journal list --by=1    # what one account did (--by from Hornet 0.13.1; --user is WP-CLI's own)
 ```
 
 ## Limits
