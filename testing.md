@@ -190,11 +190,38 @@ it('runs the footer hooks', function (): void {
 
 `FooterTest` passes when it runs alone. Run after `FirstTest` it fails with `Target [Pollora\Theme\Domain\Contracts\ThemeJsonResolverInterface] is not instantiable.`, thrown from `do_action()` through `WP_Hook::apply_filters()`. The message does not point at the cause, and the test passes alone, so it looks flaky. A hook a test adds itself also stays: two tests that each call `Action::add('my_event', …)` with the same handler make the second one run it twice.
 
-There are three ways around it.
+There are several ways around it.
+
+**Use the framework's trait** (Pollora 13.46 and later). Add it to the base test case; Laravel sets it up and tears it down, under Pest too:
+
+```php
+// tests/TestCase.php
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Pollora\Testing\IsolatesWordPressHooks;
+
+abstract class TestCase extends BaseTestCase
+{
+    use IsolatesWordPressHooks;
+}
+```
+
+After each test, `$wp_filter`, `$wp_actions` and `$wp_filters` go back to what loading WordPress left. What the application or the test hooked is removed, with `add_action()` as with the facades. What WordPress, plugins, must-use plugins and `functions.php` hooked while loading is kept, as are the static methods hooked while the application booted and what `pollora/roles` and `pollora/schedule` hook once per process.
+
+Put it on every test that boots the application. Know its limits:
+
+- It restores hooks only. Other static properties, WordPress globals, constants and the database carry over.
+- The theme is registered in the first application of a test process only, with or without the trait, because WordPress includes its `functions.php` once. In a later test, its views, its `theme.*` configuration and its hooks are missing: on a fresh skeleton, `view()->exists('index')` is `false` from the second test on. Run a test that needs the theme in its own process, as below.
+- A hook added by a file that PHP includes for the first time during a test is removed with the test and does not come back.
+- A closure that a file loaded once wrote, and objects of your own classes hooked while WordPress loaded, are kept: if they hold the first application, they still do.
+- The load is recorded only when `APP_ENV` is `testing`. Otherwise each test only gets back the hooks it started with.
 
 **Call the method, not the hook.** `(new ShowBanner())->handleWpFooter()` fires no action and does not meet the problem.
 
-**Remove the hooks after each test.** This works under Pest. Put it in the skeleton's `tests/TestCase.php`, which `tests/Pest.php` binds to every test under `tests/Feature`:
+**Remove the hooks yourself, before Pollora 13.46.** This works under Pest. Put it in the skeleton's `tests/TestCase.php`, which `tests/Pest.php` binds to every test under `tests/Feature`:
 
 ```php
 // tests/TestCase.php
