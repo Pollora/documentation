@@ -1,6 +1,6 @@
 # Quality Gates
 
-[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.41 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
+[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.42 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
 
 It is a development tool. Install it with `--dev`; nothing of it ships to the sites that run your code. It constrains the code of the framework, the packages and the plugins, never how a Pollora project is written.
 
@@ -48,7 +48,7 @@ CI runs the reusable workflow, pinned to a release tag. `init` writes the call f
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.41
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.42
     permissions:
       contents: read
 ```
@@ -62,7 +62,7 @@ A template (the skeleton, a theme, a plugin or module template) cannot carry `po
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/template.yml@v0.1.41
+    uses: Pollora/harness/.github/workflows/template.yml@v0.1.42
     with:
       mode: enforce   # observe reports and never blocks
       observed: ''    # among secrets, style, security, audit, ratchet
@@ -115,7 +115,7 @@ The rules live in the Composer package, not only in the workflow.
 
 | Repository | What CI installs |
 | --- | --- |
-| No `composer.lock`, workflow called at a release tag (`@v0.1.41`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
+| No `composer.lock`, workflow called at a release tag (`@v0.1.42`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
 | `composer.lock` committed | The quality job installs the locked version and warns when it differs from the tag. The jobs that run `composer update` resolve it anew |
 | Workflow called at a branch or a commit, a `dev-` constraint, or a runner that does not give the workflow its tag (GitHub Enterprise Server) | What Composer resolves, with a notice or a warning |
 
@@ -130,7 +130,7 @@ The quality job stops after 30 minutes, and GitHub shows a timed-out job as canc
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.41
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.42
     with:
       quality-timeout-minutes: 90
 ```
@@ -398,8 +398,14 @@ Since 0.1.41, no score is given when the tests do not pass on code that did not 
 
 A repository that passed before may now be refused. Two causes have been seen:
 
-- **Patchwork** (loaded by Brain Monkey) breaks directory reading under Pest's stream wrapper. It is fixed upstream ([antecedent/patchwork#235](https://github.com/antecedent/patchwork/pull/235)) but not released yet: until it is, require the fixed commit, with `"antecedent/patchwork": "dev-master#d588654e5c1304810b038db2b5c98d39b6f76c61 as 2.2.6"` in `require-dev`.
+- **Patchwork** before 2.2.6 (loaded by Brain Monkey) breaks directory reading under Pest's stream wrapper ([antecedent/patchwork#235](https://github.com/antecedent/patchwork/pull/235)): require `"antecedent/patchwork": "^2.2.6"` in `require-dev`.
 - **Pest's own stream wrapper** takes every `flock()` as shared and reports an unreadable file as absent. The test bootstrap has to give `file` back and load the mutated file itself, only when Pest's wrapper is on it: the [harness README](https://github.com/Pollora/harness#readme) has the code.
+
+### Files that are never mutated
+
+A file PHP includes before Pest serves mutants is never replaced: an `autoload.files` entry and what it loads, `tests/Pest.php` and what it loads, or anything included before a bootstrap that loads the mutant itself. Its mutants survive whatever the tests assert. Since 0.1.42, a whole-repository run and `check --mutation-canary` list those that a test covers, under `Never mutated`. The score still counts them: it is lower than what the tests deserve, never higher. A run limited to some files refuses such a file.
+
+A bootstrap that loads the mutant itself must skip an original that `get_included_files()` already lists. Loading it anyway dies of the redeclaration, which Pest counts as a caught mutant, so since 0.1.42 the harness gives no score. Earlier versions of the README example did this: update a bootstrap copied from it with the [current code](https://github.com/Pollora/harness#readme).
 
 Ask the question alone, without a mutation pass:
 
@@ -416,7 +422,7 @@ On a `pull_request` event, a repository that recorded `ratchet.msi` and sets no 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.41
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.42
     with:
       mutation-on-pull-request: all   # changed (default) or all
 ```
@@ -467,7 +473,7 @@ Tests that double WordPress are fast but cannot show what only a real one does: 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.41
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.42
     with:
       wordpress-integration: tests/Integration    # the suite; empty (default) = off
       wordpress-version: latest                   # latest (default), nightly, 6.9, 6.9.1
