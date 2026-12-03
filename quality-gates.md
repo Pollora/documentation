@@ -1,6 +1,6 @@
 # Quality Gates
 
-[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.40 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
+[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.41 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
 
 It is a development tool. Install it with `--dev`; nothing of it ships to the sites that run your code. It constrains the code of the framework, the packages and the plugins, never how a Pollora project is written.
 
