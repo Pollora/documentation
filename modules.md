@@ -82,7 +82,7 @@ Retry later, or ask for an explicit version: `--repo-version=v1.2.0` needs no ta
 php artisan pollora:make:theme my-theme --repository=owner/repo --repo-version=v1.2.0
 ```
 
-`pollora:install` runs `pollora:make:theme`: if the theme is refused there, create it afterwards with that command.
+`pollora:install` runs `pollora:make:theme`. If the theme cannot be generated there, the install still succeeds, and ends with a warning and the command to create the theme afterwards.
 
 #### Publishing a checksum
 
