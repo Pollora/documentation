@@ -131,8 +131,8 @@ The `sessions` option controls whether `Route::wp()` routes declared in `routes/
 'sessions' => true,
 ```
 
-- When set to `true` (default), they inherit the `web` group as any Laravel route: a session row and two cookies on every request.
-- When set to `false`, they skip the session, error-sharing and CSRF middleware. Laravel-native routes and the template hierarchy are not affected.
+- When set to `true` (default, also when your `config/wordpress.php` has no `sessions` key), they inherit the `web` group as any Laravel route: a session row and two cookies on every request. Their pages are sent `private`, so shared caches do not keep them (since `pollora/framework` 13.45.2).
+- When set to `false` (what the skeleton ships), they skip the session, error-sharing and CSRF middleware. Laravel-native routes and the template hierarchy are not affected.
 
 See [Sessions and the `web` group](middleware.md#sessions-and-the-web-group) for what stops working without a session.
 
