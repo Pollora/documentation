@@ -26,11 +26,28 @@ Manages HTTP headers for WordPress responses:
 - Controls cache headers
 - Removes unnecessary WordPress headers for unauthenticated requests
 
-A visitor who is not logged in receives `Cache-Control: public, must-revalidate, max-age=…` on HTML pages, so a browser, a CDN or a reverse proxy may keep them (`wordpress.cache.*` sets the durations; a page that defines `DONOTCACHEPAGE` is left out).
+A visitor who is not logged in receives `Cache-Control: public, must-revalidate, max-age=…` on HTML pages, so a browser, a CDN or a reverse proxy may keep them (`wordpress.cache.*` sets the durations; a page that defines `DONOTCACHEPAGE` is left out), unless the page belongs to that visitor.
+
+#### Pages that belong to one visitor
+
+Since `pollora/framework` 13.45.2, where the middleware would answer `public`, it answers `private, no-cache, must-revalidate` (`no-store` is kept) instead when:
+
+- the response sets a cookie, on the response object or with `setcookie()` or `session_start()`, or a cookie is queued with `Cookie::queue()`;
+- the request has a Laravel session, which is the case of a `Route::wp()` route declared in `routes/web.php` unless `wordpress.sessions` is `false` ([Sessions and the `web` group](#sessions-and-the-web-group));
+- a `Cache-Control` already sent with PHP's `header()` says `private`, `no-store` or `no-cache`, as WordPress does for a password protected post.
+
+If your front end needs no session, set `'sessions' => false` in `config/wordpress.php`, so that those routes can be kept by a shared cache again. A plugin that sets a cookie for every visitor keeps the pages concerned out of shared caches.
+
+Two cases are yours to handle:
+
+- cache directives your application sets on its response (`setPublic()`, `setMaxAge()`…) are left as they are, even with a cookie;
+- a page that changes with a cookie the visitor already holds, without setting one and without a session, cannot be told apart: mark it with the filter below.
+
+When you upgrade from an earlier version with a shared cache in front of the site, purge that cache.
 
 #### Keeping a personal response out of shared caches
 
-Not being logged in does not mean a page is the same for everyone: a guest may have a cart or have chosen a currency. Mark such a response with the `pollora/route/private_response` filter, and a shared cache will not store it:
+Not being logged in does not mean a page is the same for everyone: a guest may have a cart or have chosen a currency, kept in a cookie set earlier. Mark such a response with the `pollora/route/private_response` filter, and a shared cache will not store it:
 
 ```php
 use Illuminate\Http\Request;
@@ -136,7 +153,7 @@ Pollora adds no session of its own. Whether a request starts a Laravel session d
 - **The template hierarchy** (the catch-all `{any}` route that resolves `page.blade.php`, `single.blade.php`, and so on) only gets the four Pollora middleware above. It has no session, no cookie and no CSRF check.
 - **`Route::wp()` routes declared in `routes/web.php`** inherit Laravel's `web` group. Every request, anonymous visitors and crawlers included, starts a session: with the `database` driver that is an `INSERT` into the `sessions` table, plus two `Set-Cookie` headers (`<app>_session` and `XSRF-TOKEN`).
 
-On a site where visitors authenticate through WordPress and the pages are served through a cache such as Varnish, that session is rarely useful. The cookies make responses look personalised to a proxy, and a cached page can carry one visitor's CSRF token to the others.
+On a site where visitors authenticate through WordPress and the pages are served through a cache such as Varnish, that session is rarely useful: since `pollora/framework` 13.45.2 the pages of a route that has a session are sent `private`, so a shared cache does not keep them ([Pages that belong to one visitor](#pages-that-belong-to-one-visitor)). Before 13.45.2 they were sent `public`: upgrade if a shared cache stands in front of such a site.
 
 ### Turning the session off for `Route::wp()` routes
 
