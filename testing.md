@@ -205,7 +205,7 @@ it('runs the footer hooks', function (): void {
 
 There are several ways around it.
 
-**Use the framework's trait** (Pollora 13.46 and later). Add it to the base test case; Laravel sets it up and tears it down, under Pest too:
+**Use the framework's trait** (Pollora 13.45.2 and later). Add it to the base test case; Laravel sets it up and tears it down, under Pest too:
 
 ```php
 // tests/TestCase.php
@@ -234,7 +234,7 @@ Put it on every test that boots the application. Know its limits:
 
 **Call the method, not the hook.** `(new ShowBanner())->handleWpFooter()` fires no action and does not meet the problem.
 
-**Remove the hooks yourself, before Pollora 13.46.** This works under Pest. Put it in the skeleton's `tests/TestCase.php`, which `tests/Pest.php` binds to every test under `tests/Feature`:
+**Remove the hooks yourself, before Pollora 13.45.2.** This works under Pest. Put it in the skeleton's `tests/TestCase.php`, which `tests/Pest.php` binds to every test under `tests/Feature`:
 
 ```php
 // tests/TestCase.php
