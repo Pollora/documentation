@@ -169,7 +169,7 @@ Three details:
 
 #### Themes and plugins in tests
 
-WordPress includes a theme's `functions.php` and a plugin's main file once per process, while a test process builds one application per test. From Pollora 13.46, the `pollora_register()` calls made while WordPress loads are repeated for each later application, so the views, the configuration and the providers of the theme and of those plugins are there in every test. What they hook into `plugins_loaded`, `setup_theme`, `after_setup_theme`, `widgets_init`, `init` and `wp_loaded` runs again, and the callbacks of the earlier application they replace are unhooked. This needs no configuration and happens only when `APP_ENV` is `testing`.
+WordPress includes a theme's `functions.php` and a plugin's main file once per process, while a test process builds one application per test. From Pollora 13.45.2, the `pollora_register()` calls made while WordPress loads are repeated for each later application, so the views, the configuration and the providers of the theme and of those plugins are there in every test. What they hook into `plugins_loaded`, `setup_theme`, `after_setup_theme`, `widgets_init`, `init` and `wp_loaded` runs again, and the callbacks of the earlier application they replace are unhooked. This needs no configuration and happens only when `APP_ENV` is `testing`.
 
 Only `pollora_register()` is repeated:
 
@@ -177,7 +177,7 @@ Only `pollora_register()` is repeated:
 - A direct call to the theme or plugin registrar is not repeated.
 - A callback that a registration hooks into another action fired while WordPress loads is not run again.
 
-Before 13.46, only the first application of a test process has the theme: on a fresh skeleton, `view()->exists('index')` is `false` from the second test on.
+Before 13.45.2, only the first application of a test process has the theme: on a fresh skeleton, `view()->exists('index')` is `false` from the second test on.
 
 #### Hooks outlive the test that registered them
 
