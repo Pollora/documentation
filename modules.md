@@ -76,13 +76,28 @@ In your own code, `ModuleDownloader::downloadAndExtract()` throws a `ModuleExcep
 
 Without `--repo-version`, the framework asks the GitHub API for the tags of the repository to pick the highest version. If GitHub refuses or fails to answer, it does not install the default branch instead, since no checksum covers a branch. The most common cause is the rate limit of the API for requests without credentials (60 per hour and per IP address), which shared networks and CI runners reach quickly.
 
-Retry later, or ask for an explicit version: `--repo-version=v1.2.0` needs no tag list, and its checksum is checked as usual.
+Retry later, ask for an explicit version (`--repo-version=v1.2.0` needs no tag list, and its checksum is checked as usual), or [authenticate the requests](#authenticating-the-requests-to-the-github-api).
 
 ```shell
 php artisan pollora:make:theme my-theme --repository=owner/repo --repo-version=v1.2.0
 ```
 
 `pollora:install` runs `pollora:make:theme`. If the theme cannot be generated there, the install still succeeds, and ends with a warning and the command to create the theme afterwards.
+
+#### Authenticating the requests to the GitHub API
+
+Set `MODULES_GITHUB_TOKEN` to a GitHub token, in `.env` or in the environment. A token that can read public repositories is enough. It is the `modules.versions.github_token` key, also used by the [update checks](#updates) of private modules. If the configuration is cached, run `php artisan config:clear` (or cache it again) afterwards.
+
+```ini
+MODULES_GITHUB_TOKEN=your-token
+```
+
+- The token is sent to `https://api.github.com` only: the tag list, and the repository information that names the default branch. A redirect that leaves the API is not followed, and counts as a refusal.
+- It is **not** sent when downloading the archive or its checksum from `github.com`, so it does not make a private repository downloadable.
+- `GITHUB_TOKEN` is not read. In a CI job, give its value to `MODULES_GITHUB_TOKEN`.
+- A token that is expired or revoked is not replaced by an anonymous request: GitHub answers `401` and the download is refused. Fix the value, or remove it.
+- A value holding a space, a line break or a character outside ASCII (once the surrounding white space is trimmed) is refused before anything is sent.
+- Without a token, the requests are anonymous.
 
 #### Publishing a checksum
 
@@ -106,7 +121,7 @@ Creating the release with its asset leaves no moment where the release is public
 - It cannot require a checksum. Removing the asset turns a refusal into a warning.
 - A branch has no release, so it is never verified. It is only downloaded when the repository has no usable tag.
 - GitHub does not guarantee that the bytes of the archive it generates for a tag never change. If they do, the installation is refused until the author hashes the new archive and replaces the asset (`gh release upload "$tag" module.sha256 --clobber`).
-- No credential is sent: only public repositories can be downloaded, as before.
+- No credential is sent with the archive or the checksum, even when a [token](#authenticating-the-requests-to-the-github-api) is configured: only public repositories can be downloaded.
 - It covers this download only, not a module installed with Composer.
 
 ### `module:make`
@@ -244,7 +259,7 @@ An installed module is not enabled yet: `php artisan module:enable MeiliFacets`,
 
 ### Updates
 
-A module installed with Composer carries its package's version, matched by install path; a local module has none and is never checked. Pollora reads the latest release from where the project's `composer.json` gets the package: a `composer` repository (Private Packagist, Satis), a GitHub `vcs` repository (`MODULES_GITHUB_TOKEN` for a private one), or Packagist. It checks once a day from WP-Cron and caches the answer for 12 hours — never during a front-end request:
+A module installed with Composer carries its package's version, matched by install path; a local module has none and is never checked. Pollora reads the latest release from where the project's `composer.json` gets the package: a `composer` repository (Private Packagist, Satis), a GitHub `vcs` repository ([`MODULES_GITHUB_TOKEN`](#authenticating-the-requests-to-the-github-api) for a private one), or Packagist. It checks once a day from WP-Cron and caches the answer for 12 hours — never during a front-end request:
 
 ```shell
 php artisan pollora:module:outdated          # checks now
