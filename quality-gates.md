@@ -557,6 +557,12 @@ Run `vendor/bin/pollora-qa surface` to compare the code with the file. In CI, a 
 
 The workflow turns the label into `--allow=additions` (`api-change`) or `--allow=all` (`breaking`). The diff then shows exactly what a release changes for its users. `api-surface.json` is protected (QA-02): a person records it. PHP signatures are compared with the latest tag by `roave/backward-compatibility-check` (QA-05).
 
+QA-05 can only compare what it can read. A class that extends, or names in a signature, a symbol no Composer package autoloads is reported as a warning that names it, and is not compared; any other change reported beside it still fails the job. From the harness release that follows 0.1.46, the job requires on both sides the packages `composer.json` lists both in `suggest` and in `require-dev`, and serves the WordPress classes where the repository requires `szepeviktor/phpstan-wordpress` or `php-stubs/wordpress-stubs`. A package that declares an optional parent class and must not be installed for the tests is named for this job only:
+
+```json
+"extra": { "pollora-qa": { "api-check-require": { "wp-cli/cron-command": "^2.3" } } }
+```
+
 **What CONV-04 and CONV-06 check.** In the recorded surface, every `hook:` entry must read `pollora/<module>/<event_snake_case>` and every `command:` entry must start with `pollora:`, unless `allow_commands` lists it. A name problem fails the gate whether or not the surface changed. **What they ignore.** A string `pollora/…` that is the first argument of a function that does not name a hook is a key, not a hook: the object cache (`wp_cache_get`, `wp_cache_set`, …), transients (`get_transient`, `set_site_transient`, …) and options (`get_option`, `update_site_option`, …), with their site and multisite variants. `wp_cache_get('pollora/theme_templates', 'pollora')` is not recorded. Every other string counts, whether passed to `do_action()` and `apply_filters()` or not.
 
 ## Commands
