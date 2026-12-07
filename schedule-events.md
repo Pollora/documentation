@@ -360,7 +360,7 @@ A test suite that puts WordPress's hooks back after each test, without the Pollo
 Schedule::restoreHooks();
 ```
 
-The scheduler's own hooks come back. A handler whose hook is gone is not hooked again: declaring its event again attaches it. A driver of your own that implements `ReportsChanges` hooks its watchers again itself. With the trait there is nothing to call.
+The scheduler's own hooks come back. A handler whose hook is gone is not hooked again: declaring its event again attaches it. The hooks that a driver of your own added in `observe()` (`ReportsChanges`) are not restored. With the trait there is nothing to call.
 
 ## Drivers
 
