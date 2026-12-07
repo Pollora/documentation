@@ -354,6 +354,14 @@ Schedule::assertNotScheduled('send_survey');
 
 Nothing is scheduled and no handler is attached while faking; `Schedule::reset()` brings the real driver back.
 
+A test suite that puts WordPress's hooks back after each test, without the Pollora [`IsolatesWordPressHooks` trait](testing.md), removes some that the scheduler adds only once per process, and the scheduler still counts the handlers of `call()` as attached. With `pollora/schedule` releases after 1.0.6, call this once the hooks were put back:
+
+```php
+Schedule::restoreHooks();
+```
+
+The scheduler's own hooks come back. A handler whose hook is gone is not hooked again: declaring its event again attaches it. A driver of your own that implements `ReportsChanges` hooks its watchers again itself. With the trait there is nothing to call.
+
 ## Drivers
 
 The driver is set in `config/schedule.php` (publish it with `php artisan vendor:publish --tag=pollora-schedule`) or with `POLLORA_SCHEDULE_DRIVER`. It decides where **every** event goes: `#[Schedule]`, `Schedule::event()`, and the `wp_schedule_event()` calls of WordPress, plugins and themes.

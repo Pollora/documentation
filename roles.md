@@ -388,3 +388,15 @@ add_action('init', $injector->reportWarnings(...), PHP_INT_MAX);
 ```
 
 Declarations are read before WordPress loads its roles, so run the engine early. The stored roles themselves are read and written through `WordPressRoleStore` (`RoleStoreInterface`) and the users who carry a role counted through `WordPressRoleUsage` (`RoleUsageInterface`).
+
+### Testing without Laravel
+
+The package also has a `Pollora\Role\Role` facade for projects without Laravel. It hooks itself into WordPress once per process, so a test suite that puts WordPress's hooks back after each test removes those hooks for good. With `pollora/roles` releases after 0.2.3, call this once the hooks were put back:
+
+```php
+use Pollora\Role\Role;
+
+Role::restoreHooks();
+```
+
+The declared roles are kept and nothing is hooked twice. It covers the facade only, not the wiring you write yourself as above. A Pollora application has nothing to call: the [`IsolatesWordPressHooks` trait](testing.md) takes care of it.
