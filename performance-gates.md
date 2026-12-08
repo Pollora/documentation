@@ -62,13 +62,21 @@ The budgets are strict since v13.43.0: home 24, post 20, page 19, archive 26, 40
 | `cold_boot_ms` | The first request after `php artisan discovery:clear`, so with discovery rebuilt from scratch |
 | `thumbnail_ms` | Generating every size of one 2400x1600 JPEG |
 
-The job compares them with the last night that passed (`bin/perf-compare.ts`) and fails when one is more than 10 % slower. The reference is restored through `actions/cache`. A failing night does not replace the reference, so a regression cannot become the new normal. To accept a slowdown on purpose, delete the `perf07-reference-*` cache entries.
+The shared CI runners differ by almost a factor of two on these timings, so the job never compares one night with another. It measures the framework and the previous release turn by turn on the same runner (`bin/perf-paired.sh`, five pairs on one site, only `vendor/` is exchanged), and `bin/perf-compare.ts` fails when the median change of the pairs is more than 10 % slower. The release is chosen by `bin/perf-reference.ts`: the highest stable tag whose shipped code differs from the code under test. A night that cannot tell fails too, as `INCONCLUSIVE`: pairs whose two measures ran at speeds more than 10 % apart are set aside and three must remain, and the changes of the others must agree within 20 points. A slowdown stays red until the next release, which is then compared with the slower one and passes without a fix. To accept a slowdown sooner, set the repository variable `PERF07_REFERENCE` to the tag to compare with.
 
-To run it by hand:
+The gate does not see a slowdown that comes from WordPress, Laravel or the skeleton, since both sides have it, nor several releases that each lose less than 10 %.
+
+To take one measure by hand:
 
 ```bash
 E2E_PERF=1 npx playwright test perf-metrics
-node bin/perf-compare.ts current.json reference.json --tolerance=0.1
+```
+
+To compare with a release, from the root of a disposable site laid out as in CI (the framework checkout in `packages/framework`; the script rewrites `vendor/`):
+
+```bash
+bash packages/framework/tests/e2e/bin/perf-paired.sh v13.45.3 /tmp/perf07 perf-metrics
+node packages/framework/tests/e2e/bin/perf-compare.ts /tmp/perf07 --tolerance=0.1
 ```
 
 ## See also
