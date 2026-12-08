@@ -99,6 +99,10 @@ Sign in to check, then delete the plugin, which erases the keys it kept unencryp
 
 A plugin or a theme can add a second factor proven by something typed into one field (a code by SMS, a hardware token): implement `Pollora\Portcullis\Port\Out\SecondFactorMethod`, register it with the `pollora/portcullis/second_factor_methods` filter, then **name it in `methods`** to offer it. The [README](https://github.com/Pollora/portcullis#adding-a-method) has a complete example.
 
+## Asking from your own code
+
+`Pollora\Portcullis\TwoFactor` answers questions about the second factor and changes nothing: `isEnabled()`, `isEnrolled($userId)`, `requiredRoles()`, `isRequiredFor($userId)` and `setupUrl()`. The actions `pollora/portcullis/second_factor_passed` and `pollora/portcullis/second_factor_failed` report what happens at the second step, for a journal or an alert.
+
 ## Going further
 
 Hidden login, brute-force thresholds, trusted proxies, account enumeration and the hooks are described in the [README](https://github.com/Pollora/portcullis#readme).
