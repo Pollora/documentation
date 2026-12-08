@@ -61,6 +61,11 @@ An account with a second factor gets **no session** before passing it. An accoun
 
 Application passwords keep working over REST and XML-RPC; the main password of a protected account is refused there.
 
+## What it does not cover
+
+- Code that opens a session itself with `wp_set_auth_cookie()` (single sign-on, social login, magic links, WooCommerce registration and checkout) is not asked for a code. After a password reset, no session is opened for an account that owes one.
+- Code that only checks a password, such as `Auth::once()` or `Auth::validate()`, is satisfied by the password outside XML-RPC, REST and AJAX. Do not grant access on that check alone.
+
 ## Multisite
 
 The requirement follows the roles an account holds on **any** site of the network, and super administrators count as administrators.
@@ -75,7 +80,7 @@ wp portcullis 2fa reset <user>    # lost phone and recovery codes: back to the p
 
 ## Coming from the Two Factor plugin
 
-Authenticator keys and backup codes are taken over: nobody sets anything up again.
+Authenticator keys and backup codes are taken over: nobody sets anything up again. **Settings › Secure login** offers the same once the second step is on.
 
 ```bash
 wp portcullis 2fa import --dry-run   # says who can be taken over, writes nothing
