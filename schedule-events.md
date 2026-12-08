@@ -380,6 +380,18 @@ The driver is set in `config/schedule.php` (publish it with `php artisan vendor:
 'protected_hooks' => [],
 ```
 
+### Choosing the driver in code
+
+```php
+use Pollora\Schedule\Schedule;
+
+Schedule::driver('action-scheduler');
+```
+
+A call made in code wins over `config/schedule.php` and `POLLORA_SCHEDULE_DRIVER`, and the last call wins. Make it from a plugin, a theme or a service provider of your application. A `register()` method of another Composer package may run before Pollora reads the configuration, which then replaces its choice: call it from `boot()` there.
+
+With the `pollora/schedule` releases up to 1.1.1, a call made before anything had used the scheduler in the request could be replaced by the configured driver once the application had booted.
+
 A driver that is not available (Action Scheduler without a plugin that bundles it, a `sync` queue) leaves every event on WP-Cron, and `pollora:doctor` says so. Action Scheduler's own queue runner always stays on WP-Cron: handed to Action Scheduler, it would never run.
 
 Action Scheduler can only store events once it has initialised, on `action_scheduler_init`: what is scheduled before is held in memory and handed over then. Since `pollora/schedule` 1.0.5, an event Action Scheduler refuses there (a recurrence WordPress does not know, for instance) no longer stops the ones after it: all are tried, then a single `ScheduleException` names the events that failed.
