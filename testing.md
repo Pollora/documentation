@@ -228,6 +228,7 @@ Put it on every test that boots the application. Know its limits:
 
 - It restores hooks only. Other static properties, WordPress globals, constants and the database carry over.
 - It does not register anything. The theme and the plugins that call `pollora_register()` are registered again in each application by the framework itself, see [Themes and plugins in tests](#themes-and-plugins-in-tests).
+- A handler given to [`Schedule::call()`](schedule-events.md#fluent-api) outside the WordPress load goes with its test, and declaring its event again attaches it. A service provider declares it in every test; a file that PHP includes only once does not. Up to Pollora 13.45.3, handlers given as a class name, `[class, method]` or a hook name were kept for the next test.
 - A hook added by a file that PHP includes for the first time during a test is removed with the test and does not come back.
 - A closure that a file loaded once wrote, and objects of your own classes hooked while WordPress loaded, are kept: if they hold the first application, they still do.
 - The load is recorded only when `APP_ENV` is `testing`. Otherwise each test only gets back the hooks it started with.
