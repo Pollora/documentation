@@ -93,11 +93,15 @@ Known vulnerabilities of the project's Composer packages are a second opt-in:
 
 `enabled` alone covers plugins and themes only, and `composer` alone does nothing. With both, the **name and version** of each package installed from packagist.org, development packages included, are sent to [OSV](https://osv.dev) (`api.osv.dev`). Packages from anywhere else are counted, never named.
 
-## Two-factor in the journal
+## Two-factor authentication
 
-With the journal on and the [Two-Factor](https://wordpress.org/plugins/two-factor/) plugin, it records a second factor passed or refused, and a method turned on or off. A code or a key is never read.
+From Hornet 0.14, the audit proposes the second factor of [Portcullis](login-security.md) (2.3 or later), turned on in Settings › Secure login. The [Two-Factor](https://wordpress.org/plugins/two-factor/) plugin keeps working on a site that has it.
 
-A `login.success` marked `second_factor: pending` only means the password was right: `login.second_factor_passed` says the visitor got in. A refused second factor is `login.second_factor_failed`, no longer `login.failed`: **update any alert or filter that counts `login.failed`**.
+With the second factor of Portcullis on, the roles to require belong to its settings. A role listed in Hornet's `two_factor.require_roles` that Portcullis does not require stays covered by Hornet, and the audit asks you to move it.
+
+With the journal on, Hornet records a second factor passed or refused, and one turned on or off, from either. A code or a key is never read. A refused second factor is `login.second_factor_failed`, not `login.failed`.
+
+With the Two-Factor plugin, a `login.success` marked `second_factor: pending` only means the password was right: `login.second_factor_passed` says the visitor got in. Portcullis only records `login.success` once the code is given.
 
 ## Content-Security-Policy reports
 
