@@ -83,7 +83,7 @@ Either command will:
 2. Install all dependencies
 3. Automatically launch the LaunchPad setup process
 
-During the setup, you'll be prompted for:
+During the setup, you'll be prompted for what follows. Composer runs this step without a terminal: WordPress is then installed with [default values](#non-interactive-installation) if the database is already reachable, and otherwise the command to run next is shown.
 
 #### Environment Configuration (pollora:env:setup)
 
@@ -155,7 +155,9 @@ Available options:
 | `--theme` | Name of the theme to generate (defaults to `default`) |
 | `--install` | Suppress informational output for automated runs |
 
-Any option that is omitted will trigger its corresponding interactive prompt. This means you can mix CLI options and prompts — for example, provide the title and admin credentials via options while being prompted for language selection.
+In a terminal, any option that is omitted will trigger its corresponding interactive prompt. This means you can mix CLI options and prompts — for example, provide the title and admin credentials via options while being prompted for language selection.
+
+Without a terminal (a Composer script such as `create-project`, a CI job, a pipe) or with `--no-interaction`, nothing is asked: omitted options take their defaults and the `default` theme is generated. If you give no `--admin-password`, one is generated and printed once in the command's output, so keep that output private or pass your own.
 
 ## Web-based Installation
 
