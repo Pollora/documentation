@@ -1,0 +1,99 @@
+# Login Security (Portcullis)
+
+[`pollora/portcullis`](https://github.com/Pollora/portcullis) protects the WordPress login: a hidden login address, brute-force protection, account enumeration protection and, from 2.3, two-factor authentication. It runs on Pollora, on a classic WordPress and on Bedrock.
+
+## Install
+
+```bash
+composer require pollora/portcullis
+```
+
+Nothing to register. Brute-force and enumeration protection are on at once; the hidden login waits for `PORTCULLIS_LOGIN_SLUG`, and two-factor authentication for `PORTCULLIS_2FA`.
+
+Requirements: PHP 8.3, and `ext-sodium` for two-factor authentication.
+
+## Turn two-factor authentication on
+
+Set the encryption key **before anyone enrols**:
+
+```dotenv
+PORTCULLIS_SECRET=        # 32 random characters or more
+```
+
+Without it, authenticator keys are encrypted with a key derived from the WordPress keys and salts: rotating those, or copying the database to an installation with other keys, breaks every enrolment. Recovery codes keep working.
+
+Then, in `config/pollora/portcullis.php`:
+
+```php
+return [
+    'two_factor' => [
+        'enabled' => true,
+        'require_roles' => ['administrator'],
+        'grace_days' => 14,          // days they can put it off, from their first sign-in
+        'methods' => ['totp'],       // add 'email' to allow codes by email
+        'trusted_devices_days' => 0, // days a browser can be trusted, 90 at most
+    ],
+];
+```
+
+Outside Pollora, define the same array as the `PORTCULLIS_CONFIG` constant. Each setting can also come from a constant or an environment variable:
+
+| Setting | Variable | Default |
+| --- | --- | --- |
+| `enabled` | `PORTCULLIS_2FA` | off |
+| `require_roles` | `PORTCULLIS_2FA_REQUIRE_ROLES` | none |
+| `grace_days` | `PORTCULLIS_2FA_GRACE_DAYS` | 14 |
+| `methods` | `PORTCULLIS_2FA_METHODS` | authenticator app and recovery codes |
+| `trusted_devices_days` | `PORTCULLIS_2FA_TRUSTED_DAYS` | 0 (never) |
+
+The first place that has a setting wins: environment, then file, then what was saved from the screen. `PORTCULLIS_2FA=false` therefore turns the second step off whatever else says.
+
+## The settings screen
+
+**Settings › Secure login** (in the network administration on a multisite) saves what the environment and the file leave open, and shows the rest locked. It also shows how many of the accounts concerned are protected, lists who is missing and sends them a reminder.
+
+- Nobody can require a second factor for their own role before having one.
+- A change that lowers the protection asks the person saving for their code, or their password when they have no second factor.
+
+## What people see
+
+An account with a second factor gets **no session** before passing it. An account of a required role is walked through the setup at sign-in: scan a QR code, confirm, keep ten recovery codes. Everyone can manage theirs on `wp-login.php?action=portcullis_security`, linked from the profile.
+
+Application passwords keep working over REST and XML-RPC; the main password of a protected account is refused there.
+
+## Multisite
+
+The requirement follows the roles an account holds on **any** site of the network, and super administrators count as administrators.
+
+## Locked out
+
+```bash
+wp portcullis 2fa status <user>   # what the account has set up
+wp portcullis 2fa unlock <user>   # after too many wrong codes
+wp portcullis 2fa reset <user>    # lost phone and recovery codes: back to the password alone
+```
+
+## Coming from the Two Factor plugin
+
+Authenticator keys and backup codes are taken over: nobody sets anything up again.
+
+```bash
+wp portcullis 2fa import --dry-run   # says who can be taken over, writes nothing
+wp portcullis 2fa import
+wp plugin deactivate two-factor
+```
+
+Sign in to check, then delete the plugin, which erases the keys it kept unencrypted. Deleting it **before** importing loses them.
+
+- Accounts that only received codes by email keep receiving them.
+- Accounts with nothing but backup codes, or a method of another plugin, cannot be taken over: the command names them and fails.
+- The plugin tolerates a phone clock two minutes off, Portcullis thirty seconds.
+- Required roles are not a setting of the plugin: set `require_roles`.
+
+## Adding a method
+
+A plugin or a theme can add a second factor proven by something typed into one field (a code by SMS, a hardware token): implement `Pollora\Portcullis\Port\Out\SecondFactorMethod`, register it with the `pollora/portcullis/second_factor_methods` filter, then **name it in `methods`** to offer it. The [README](https://github.com/Pollora/portcullis#adding-a-method) has a complete example.
+
+## Going further
+
+Hidden login, brute-force thresholds, trusted proxies, account enumeration and the hooks are described in the [README](https://github.com/Pollora/portcullis#readme).
