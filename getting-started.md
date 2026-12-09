@@ -13,7 +13,7 @@ Welcome to Pollora! This guide will help you get a working installation up and r
 ## Current release
 
 Pollora's version numbers follow the Laravel release it is built on, so the
-current line is **13.45**, built on Laravel 13.45.
+current line is **13.46**, built on Laravel 13.46.
 
 Two packages carry that number: `pollora/pollora`, the skeleton
 `create-project` installs, and `pollora/framework`, which the skeleton requires.
