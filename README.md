@@ -68,7 +68,7 @@ This repository is the source of the documentation of **Pollora, the Laravel fra
 - [Dashboard & Status](dashboard.md) — Admin dashboard, `pollora:status` command, `--json` output
 - [Debugging](debugging.md) — `pollora/debugbar`: WordPress queries, hooks, the answering template and REST calls in Laravel Debugbar
 - [Performance Gates](performance-gates.md) — `X-Pollora-Diagnostics` header, query budgets per page type, nightly boot and discovery measures
-- [Quality Gates](quality-gates.md) — `pollora/harness`: the rules every Pollora repository passes, how to read a failure, exemptions, the public surface
+- [Quality Gates](quality-gates.md) — `pollora/harness`: the rules every Pollora repository passes, how to run it locally and move to a new version, how to read a failure, exemptions, the public surface
 - [Multisite](multisite.md) — a WordPress network under Pollora: a documented bridge with explicit limits, what to configure, what was measured
 - [Nectar — AI Context](nectar.md) — AI guidelines, agent skills, and MCP tools for AI-assisted development
 
