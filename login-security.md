@@ -1,6 +1,6 @@
 # Login Security (Portcullis)
 
-[`pollora/portcullis`](https://github.com/Pollora/portcullis) protects the WordPress login: a hidden login address, brute-force protection, account enumeration protection and, from 2.3, two-factor authentication (with passkeys from 2.4). It runs on Pollora, on a classic WordPress and on Bedrock.
+[`pollora/portcullis`](https://github.com/Pollora/portcullis) protects the WordPress login: a hidden login address, brute-force protection, account enumeration protection and, from 2.3, two-factor authentication (with passkeys from 2.5). It runs on Pollora, on a classic WordPress and on Bedrock.
 
 ## Install
 
@@ -63,7 +63,7 @@ Application passwords keep working over REST and XML-RPC; the main password of a
 
 ## Passkeys
 
-From 2.4, an account that already has a second factor can add passkeys on its security screen: a fingerprint, a face or a device PIN then confirms its sign-in, with a button next to the code field. The code keeps working, and stays the way in for browsers that cannot use passkeys.
+From 2.5, an account that already has a second factor can add passkeys on its security screen: a fingerprint, a face or a device PIN then confirms its sign-in, with a button next to the code field. The code keeps working, and stays the way in for browsers that cannot use passkeys.
 
 They need the WebAuthn library and a site served over HTTPS under a domain name (or `localhost`):
 
