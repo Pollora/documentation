@@ -101,7 +101,7 @@ A plugin or a theme can add a second factor proven by something typed into one f
 
 ## Asking from your own code
 
-`Pollora\Portcullis\TwoFactor` answers questions about the second factor and changes nothing: `isEnabled()`, `isEnrolled($userId)`, `requiredRoles()`, `isRequiredFor($userId)` and `setupUrl()`. The actions `pollora/portcullis/second_factor_passed` and `pollora/portcullis/second_factor_failed` report what happens at the second step, for a journal or an alert.
+`Pollora\Portcullis\TwoFactor` answers questions about the second factor and changes nothing: `isEnabled()`, `isEnrolled($userId)`, `requiredRoles()`, `isRequiredFor($userId)` and `setupUrl()`. From 2.5, `Pollora\Portcullis\AccountEnumeration::isProtected()` says whether visitors are kept from listing the accounts: false when Portcullis is switched off or `PORTCULLIS_HIDE_ACCOUNTS` is. The actions `pollora/portcullis/second_factor_passed` and `pollora/portcullis/second_factor_failed` report what happens at the second step, for a journal or an alert.
 
 ## Going further
 
