@@ -54,16 +54,19 @@ The first place that has a setting wins: environment, then file, then what was s
 
 - Nobody can require a second factor for their own role before having one.
 - A change that lowers the protection asks the person saving for their code, or their password when they have no second factor.
+- From 2.6, passkeys cannot be turned off here while accounts sign in with passkeys alone: see [Passkeys alone](#passkeys-alone).
 
 ## What people see
 
-An account with a second factor gets **no session** before passing it. An account of a required role is walked through the setup at sign-in: scan a QR code, confirm, keep ten recovery codes. Everyone can manage theirs on `wp-login.php?action=portcullis_security`, linked from the profile.
+An account with a second factor gets **no session** before passing it. An account of a required role is walked through the setup at sign-in: scan a QR code, confirm, keep ten recovery codes. From 2.6, it can choose a passkey there instead of the app. Everyone can manage theirs on `wp-login.php?action=portcullis_security`, linked from the profile.
 
 Application passwords keep working over REST and XML-RPC; the main password of a protected account is refused there.
 
 ## Passkeys
 
 From 2.5, an account that already has a second factor can add passkeys on its security screen: a fingerprint, a face or a device PIN then confirms its sign-in, with a button next to the code field. The code keeps working, and stays the way in for browsers that cannot use passkeys.
+
+From 2.6, a passkey can also be the first second factor of an account: **Use a passkey** is offered next to the authenticator app in the setup at sign-in, and on the security screen after the password. Ten recovery codes come with it, for when the passkey is lost: as with an app, they are shown before a session opens, and the other sessions end. The account then signs in with its passkeys alone.
 
 They need the WebAuthn library and a site served over HTTPS under a domain name (or `localhost`):
 
@@ -77,6 +80,18 @@ They are allowed as long as `methods` is not set; once it is, list `passkey` in 
 - The person is always verified by the authenticator, each challenge answers once, and a key whose counter goes back (a sign that it was copied) is refused. A refused passkey counts like a wrong code.
 - Keys belong to the host of `wp-login.php`. To share them with the other subdomains of a domain, set `PORTCULLIS_PASSKEY_DOMAIN=example.com`, before anyone adds one: changing it later leaves the keys made before unusable.
 - `wp portcullis 2fa status <user>` lists the passkeys of an account; `reset` removes them with the rest.
+
+## Passkeys alone
+
+From 2.6, an account with a passkey of the site's domain can keep only its passkeys: **Keep only my passkeys** on its security screen removes the authenticator app, the codes by email or the method a plugin added, after the same confirmation. Its recovery codes are kept; when none is left, new ones are made and shown.
+
+- At sign-in, and in the overlay shown when a session expires, the account is offered its passkeys, or a recovery code.
+- Removing its last passkey turns two-factor authentication off, which a role that requires it refuses.
+- `wp portcullis 2fa status <user>` shows it as "Passkeys only".
+
+Passkeys taken out of `methods` are offered to nobody, not even these accounts. So **Settings › Secure login** refuses to turn passkeys off while they exist, and names up to five of them. Each can set up an authenticator app first, or an administrator can run `wp portcullis 2fa reset <login>`. Settings written in the file or the environment are not refused: when they leave passkeys out (for instance `PORTCULLIS_2FA_METHODS` without `passkey`), or when passkeys are allowed but cannot work, the settings screen names those accounts in a notice instead.
+
+Moving the site to another domain, or changing `PORTCULLIS_PASSKEY_DOMAIN`, has the same effect: the passkeys made before no longer answer. Such an account reads "Your passkeys cannot be used on this site at the moment" at sign-in, and gets in with a recovery code only, until it sets up an authenticator app or is reset.
 
 ## What it does not cover
 
