@@ -31,6 +31,8 @@ return [
 ];
 ```
 
+`user_enumeration` is a fallback for sites without [Portcullis](login-security.md), which hides the accounts by default and in more places. From Hornet 0.15 and Portcullis 2.5, Hornet steps aside while Portcullis hides them, even with the key on, and the audit says the setting is ignored. With `PORTCULLIS_HIDE_ACCOUNTS=false` or `PORTCULLIS_ENABLED=false`, Hornet takes over again.
+
 ## Classic WordPress and Bedrock
 
 Without Laravel, nothing loads the package for you. After `composer require pollora/hornet`, copy its loader to the must-use plugins:
@@ -79,7 +81,7 @@ Visitors who are not logged in get a `401`, unknown routes included. Logged-in u
 
 **Test your front end before you turn it on**: whatever it calls without a login stops working until it is listed. That includes a payment webhook or a licence server that checks its own key without logging a user in. A headless front end usually reads `wp/v2`, which is not open by default.
 
-Open by default: `oembed/1.0/embed`, `contact-form-7/v1/contact-forms`, `wc/store` and, with `pollora/headless`, `headless/v1`. With `wp/v2/posts` open, turn `user_enumeration` on too, or `?_embed` still gives the author of each post. The [README](https://github.com/Pollora/hornet#closing-the-rest-api-to-visitors) has the exact rules.
+Open by default: `oembed/1.0/embed`, `contact-form-7/v1/contact-forms`, `wc/store` and, with `pollora/headless`, `headless/v1`. With `wp/v2/posts` open, turn `user_enumeration` on too, or let Portcullis hide the accounts: otherwise `?_embed` still gives the author of each post. The [README](https://github.com/Pollora/hornet#closing-the-rest-api-to-visitors) has the exact rules.
 
 ## Closed plugins and Composer packages
 
