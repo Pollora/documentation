@@ -64,7 +64,9 @@ If a rule ever locks you out, `define('HORNET_DISABLED', true);` switches everyt
 
 - **Configuration and accounts**: keys and salts, debug mode, HTTPS, file editor, versions, XML-RPC, user enumeration, open registration, application passwords, new and dormant administrators, updates and inactive plugins and themes.
 - **Pollora only**: `APP_KEY`, `APP_DEBUG` in production, Debugbar forced on.
-- **Scan**: core, plugin and theme files, plugins closed or left behind on WordPress.org, suspicious files, disguised JavaScript in the database, files the site gives away, security headers, and, opt-in, known vulnerabilities.
+- **Scan**: core, plugin and theme files, plugins closed or left behind on WordPress.org, suspicious files, disguised JavaScript in the database, files the site gives away, security headers, the post-quantum key exchange, and, opt-in, known vulnerabilities.
+
+The post-quantum check asks whether the site accepts `X25519MLKEM768`, which protects traffic recorded today from being decrypted later. A site that does not gets an `info` finding: nothing is switched on for you and no alert is sent with the default channel settings. It sees what answers at the public name from the server, often a CDN rather than the origin, and a server that accepts the group does not necessarily prefer it.
 
 A score from 0 to 100 sums it up, with what to fix first. The [README](https://github.com/Pollora/hornet#what-it-checks) describes each check.
 
