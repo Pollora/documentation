@@ -20,7 +20,7 @@ Requirements: PHP 8.3, WordPress 6.9, MySQL 8 or MariaDB 11.
 php artisan vendor:publish --tag=hornet-config
 ```
 
-The file is `config/pollora/hornet.php`. A `config/hornet.php` is **not** read (Hornet says so in Site Health). Everything that acts on the site is off until it is written there:
+The file is `config/pollora/hornet.php`. A `config/hornet.php` is **not** read (Hornet says so in Site Health). Everything that acts on the site is off until it is written there, except one setting (see below):
 
 ```php
 return [
@@ -32,6 +32,8 @@ return [
 ```
 
 `user_enumeration` is a fallback for sites without [Portcullis](login-security.md), which hides the accounts by default and in more places. From Hornet 0.15 and Portcullis 2.5, Hornet steps aside while Portcullis hides them, even with the key on, and the audit says the setting is ignored. With `PORTCULLIS_HIDE_ACCOUNTS=false` or `PORTCULLIS_ENABLED=false`, Hornet takes over again.
+
+**The WordPress version is hidden by default** (Hornet 0.15 and later). `hardening.hide_version` takes the generator tag out of the pages and the feeds, WooCommerce's included: it breaks nothing, so it is on unless you write `'hide_version' => false`. A `config/pollora/hornet.php` published before 0.15 holds `'hide_version' => false` and keeps showing the tag: set it to `true`, or remove the line. The `?ver=` of the core's scripts and styles still give the version away.
 
 ## Classic WordPress and Bedrock
 
