@@ -2,8 +2,6 @@
 
 [`pollora/comb`](https://github.com/Pollora/comb) cleans WordPress up: it turns off the features a site does not use and trims what WordPress prints in every page. It runs on Pollora, on a classic WordPress and on Bedrock, with nothing to activate: requiring the package is enough.
 
-> **Status: not released yet.** The first version is under review; the settings, the switches and `wp comb status` can still change before it is tagged.
-
 ## Install
 
 ```bash
