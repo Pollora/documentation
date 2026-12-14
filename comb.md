@@ -16,7 +16,7 @@ Four modules are **on by default**, because nothing known breaks without what th
 
 | Module | What goes |
 |---|---|
-| `random_content` | The `/random/` redirect of WordPress 7.2 (`/random/`, `/random/category/x/`, `/?random=1`): any visitor could run an `ORDER BY RAND()` query, on a response no cache keeps. Its rewrite rules are flushed once, when the module is turned on or off. Not applicable before 7.2. |
+| `random_content` | The `/random/` redirect of WordPress 7.2 (`/random/`, `/random/category/x/`, `/?random=1`): a public URL whose every visit reaches PHP and queries the database, on a response no cache keeps. Its rewrite rules are flushed once, when the module is turned on or off. Not applicable before 7.2. |
 | `head_links` | The shortlink (`<link>` and `Link` header), the REST API discovery (`<link>` and `Link` header; the API stays open), the comments and extra feed links (the main feed link stays), and `X-Redirect-By`. |
 | `emoji` | The emoji detection script and styles, on the site and in embeds. Option `admin` (off) does the same in the administration and the classic editor. Emojis in feeds and e-mails keep their images. |
 | `self_pings` | Pingbacks a post sends to another post of the same site, which WordPress 7.1 and later approve on their own. |
