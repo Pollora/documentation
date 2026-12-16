@@ -20,7 +20,7 @@ When working with AI coding assistants (Claude Code, Cursor, Windsurf, etc.), th
 
 - **Injecting Pollora-specific guidelines** into your AI agent's context via Laravel Boost
 - **Providing 12 on-demand skills** for domain-specific tasks (post types, typed meta, roles, themes, hooks, blocks and Block Bindings, abilities, etc.)
-- **Exposing 11 MCP tools** for live introspection of your WordPress and Pollora environment
+- **Exposing 16 MCP tools** for live introspection of your WordPress and Pollora environment
 - **Offering upgrade prompts** that guide AI agents step-by-step through Pollora version upgrades
 
 Nectar is a development-only package — it only loads in `local` and `development` environments.
@@ -202,6 +202,34 @@ Names are matched exactly and case-insensitively. A pattern such as `*` or `my_p
 
 > **Warning: `wp_cli.allowed_commands` is reserved.** `config/nectar.php` still contains a `wp_cli.allowed_commands` list, but no Nectar tool reads or applies it. Do not rely on it to restrict anything, and do not treat its presence as a safeguard.
 
+### `abilities_info`
+
+Lists the abilities of the WordPress Abilities API with their label, description, category, input and output schemas, behaviour annotations and REST exposure, the class of those declared with `#[Ability]`, and the declared ones WordPress did not register. No ability and no permission callback is run. Needs WordPress 6.9.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `filter` | string | Optional. Only the abilities whose name contains this text |
+
+### `pollora_doctor`
+
+Returns the report of `php artisan pollora:doctor`: the number of errors and warnings, and each check with its status, summary, details and fix. Only the console checks run; the others are in Tools › Site Health. Needs framework v13.34.
+
+### `blocks_info`
+
+Lists the blocks shipped by the active theme, the Pollora plugins and the Laravel modules: name, title, origin, `block.json` path, whether the block is dynamic, in the deprecated `resources/blocks` directory, and registered by WordPress. Needs framework v13.34.
+
+### `meta_info`
+
+Returns what `php artisan pollora:meta:list` reports: each class declaring `#[Meta]`, the object that owns it, each meta with its key, property, type, default and options, and the refused declarations with the reason. Stored values are never read. Needs framework v13.35.
+
+### `roles_info`
+
+Returns the roles of `php artisan pollora:roles:list` (origin, numbers of capabilities and of users) and the dry run of `pollora:roles:dump`, which shows how the database differs from the code. The tool never writes and names no user. Needs framework v13.35.
+
+A tool whose service the installed framework does not have answers `"available": false` with the version it needs.
+
+`abilities_info`, `pollora_doctor`, `blocks_info`, `meta_info` and `roles_info` mask secrets in their answer: the values the application holds under a secret-looking name, credentials in URLs and `password=...` pairs are shown as `[masqué]`. It is a safety net for free text, not a proof: values shorter than six characters and secrets the application does not know by such a name are not recognised.
+
 ## AI Guidelines
 
 Guidelines are injected automatically into your AI agent's context when Boost runs. They cover:
@@ -354,7 +382,7 @@ Nectar extends Laravel Boost with three layers:
 │  (Blade)     │  │  (Markdown)    │  │  (Tools +    │
 ├──────────────┤  ├────────────────┤  │   Prompts)   │
 │ core.blade   │  │ pollora-hooks  │  ├─────────────┤
-│ framework    │  │ pollora-blocks │  │ 11 tools    │
+│ framework    │  │ pollora-blocks │  │ 16 tools    │
 │   .blade     │  │ pollora-theme  │  │ 2 upgrade   │
 │              │  │ ...6 more      │  │   prompts   │
 └──────────────┘  └────────────────┘  └─────────────┘
