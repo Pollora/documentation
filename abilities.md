@@ -202,14 +202,14 @@ The class goes to `app/Cms/Abilities`. `--theme`, `--plugin`, `--module` and `--
 
 | Option | Default |
 |---|---|
-| `--ability` | The ability name. `app/create-post` for `CreatePost` in the app; in a theme, plugin or module, its name replaces `app`. An `Ability` suffix on the class name is left out |
+| `--ability` | The ability name. `app/create-post` for `CreatePost` in the app; in a theme, plugin or module, its name as a slug replaces `app` (`my_theme` gives `my-theme`). An `Ability` suffix on the class name is left out |
 | `--category` | The namespace of the ability name (`app`) |
 | `--label` | The slug in words (`Create post`) |
 | `--description` | `Describe what Create post does.` — replace it, this is what a model reads |
 | `--behaviour` | `reads`; or `creates`, `updates`, `deletes`, see [Behaviour](#behaviour) |
 | `--force`, `-f` | Off. Replaces an existing class and its test |
 
-Nothing is written when the name, the category or the behaviour would be refused. A theme directory with an underscore in its name gives no valid ability name: pass `--ability`.
+Nothing is written when the name, the category or the behaviour would be refused.
 
 The generated class lets only users with `manage_options` run it, takes no input and returns an empty array: edit `authorize()`, `schema()` and `handle()`.
 
