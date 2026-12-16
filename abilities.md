@@ -189,6 +189,32 @@ The class is discovered anywhere the discovery system scans — `app/`, a theme,
 
 The attribute carries what the ability *is*; the handler carries what it *does*. If the named category has not been declared, Pollora declares it for you rather than letting the ability disappear; an explicit `Ability::category()` still wins, whichever ran first.
 
+### Generating a class
+
+`pollora:make:ability` writes the class and a Pest test for it:
+
+```bash
+php artisan pollora:make:ability CreatePost --behaviour=creates \
+    --description="Creates a draft post from a title." --category=acme-content
+```
+
+The class goes to `app/Cms/Abilities`. `--theme`, `--plugin`, `--module` and `--path` choose another target, as with the other `pollora:make:*` commands.
+
+| Option | Default |
+|---|---|
+| `--ability` | The ability name. `app/create-post` for `CreatePost` in the app; in a theme, plugin or module, its name as a slug replaces `app` (`my_theme` gives `my-theme`). An `Ability` suffix on the class name is left out |
+| `--category` | The namespace of the ability name (`app`) |
+| `--label` | The slug in words (`Create post`) |
+| `--description` | `Describe what Create post does.` — replace it, this is what a model reads |
+| `--behaviour` | `reads`; or `creates`, `updates`, `deletes`, see [Behaviour](#behaviour) |
+| `--force`, `-f` | Off. Replaces an existing class and its test |
+
+Nothing is written when the name, the category or the behaviour would be refused.
+
+The generated class lets only users with `manage_options` run it, takes no input and returns an empty array: edit `authorize()`, `schema()` and `handle()`.
+
+The test goes under the project's `tests/Feature`, whatever the target, so `php artisan test` runs it: `tests/Feature/Abilities`, or `tests/Feature/Themes/{Theme}/Abilities` (likewise `Plugins` and `Modules`). It checks the attribute, that the input schema is an object, and the value `handle()` returns, so update it with the class. An existing test is left as it is without `--force`.
+
 ### Attribute Parameters
 
 | Parameter | Type | Default | Description |
@@ -306,6 +332,19 @@ Ability::define('acme/get-post')
         ->string('title', 'The post title.'))
     // …
 ```
+
+## Listing the abilities
+
+```bash
+php artisan pollora:abilities:list
+php artisan pollora:abilities:list --json
+```
+
+The command lists the abilities your project declared, with the attribute or the facade, as WordPress registered them: name, label, category, source class (`Ability facade` for a facade declaration) and behaviour. The abilities of WordPress core and of plugins that do not declare theirs through Pollora are not listed. It needs WordPress 6.9 or later, and warns about a declaration that was not published.
+
+`--json` prints one object per ability, with `name`, `label`, `category`, `source` (`null` for the facade), `behaviour`, `readonly`, `destructive` and `idempotent`.
+
+`updates` and `deletes` publish the same hints. For an ability declared with the facade the two cannot be told apart: the table says `updates or deletes`, and `behaviour` is `null` in JSON.
 
 ## Testing an ability
 
