@@ -344,6 +344,23 @@ The framework wires the package up; you normally only touch the facade and the a
 
 `RegisterAbilityService::registered()` is worth knowing about: it returns the exact list of ability names published this request, which is what a downstream consumer — an MCP server declaration, a settings screen — needs without rediscovering it.
 
+## Several copies on one site
+
+Plugins shipped as zips may each bundle `pollora/abilities`. Since 1.1.0 the newest copy
+serves all of them, whatever order the plugins load in. A plugin takes part by requiring
+the package's bootstrap from its main file, after Composer's autoloader:
+
+```php
+if (is_readable(__DIR__.'/vendor/pollora/abilities/bootstrap.php')) {
+    require_once __DIR__.'/vendor/pollora/abilities/bootstrap.php';
+}
+```
+
+The winning copy is chosen when `plugins_loaded` starts, so do not use the package's
+classes before it. On a Pollora project the framework loads the project's copy earlier:
+that one stays in charge, and `WP_DEBUG` logs when a plugin bundles a newer one. Update
+the package with the project (`composer update pollora/abilities`).
+
 ## Related
 
 - [Discovery](discovery.md) — how `#[Ability]` classes are found
