@@ -1,6 +1,6 @@
 # Login Security (Portcullis)
 
-[`pollora/portcullis`](https://github.com/Pollora/portcullis) protects the WordPress login: a hidden login address, brute-force protection, account enumeration protection and, from 2.3, two-factor authentication (with passkeys from 2.5). It runs on Pollora, on a classic WordPress and on Bedrock.
+[`pollora/portcullis`](https://github.com/Pollora/portcullis) protects the WordPress login: a hidden login address, brute-force protection, account enumeration protection and, from 2.3, two-factor authentication (with passkeys from 2.5, and signing in with a passkey alone from 2.7). It runs on Pollora, on a classic WordPress and on Bedrock.
 
 ## Install
 
@@ -45,6 +45,7 @@ Outside Pollora, define the same array as the `PORTCULLIS_CONFIG` constant. Each
 | `grace_days` | `PORTCULLIS_2FA_GRACE_DAYS` | 14 |
 | `methods` | `PORTCULLIS_2FA_METHODS` | authenticator app, recovery codes and passkeys |
 | `trusted_devices_days` | `PORTCULLIS_2FA_TRUSTED_DAYS` | 0 (never) |
+| `passwordless` | `PORTCULLIS_PASSWORDLESS` | off (from 2.7: see [Signing in with a passkey alone](#signing-in-with-a-passkey-alone)) |
 
 The first place that has a setting wins: environment, then file, then what was saved from the screen. `PORTCULLIS_2FA=false` therefore turns the second step off whatever else says.
 
@@ -55,6 +56,7 @@ The first place that has a setting wins: environment, then file, then what was s
 - Nobody can require a second factor for their own role before having one.
 - A change that lowers the protection asks the person saving for their code, or their password when they have no second factor.
 - From 2.6, passkeys cannot be turned off here while accounts sign in with passkeys alone: see [Passkeys alone](#passkeys-alone).
+- From 2.7, the switch **Allow signing in with a passkey alone** turns on [signing in without a password](#signing-in-with-a-passkey-alone), and asks for the same proof as lowering the protection does.
 
 ## What people see
 
@@ -93,9 +95,39 @@ Passkeys taken out of `methods` are offered to nobody, not even these accounts. 
 
 Moving the site to another domain, or changing `PORTCULLIS_PASSKEY_DOMAIN`, has the same effect: the passkeys made before no longer answer. Such an account reads "Your passkeys cannot be used on this site at the moment" at sign-in, and gets in with a recovery code only, until it sets up an authenticator app or is reset.
 
+## Signing in with a passkey alone
+
+From 2.7, a passkey can open the login screen by itself: no username, no password and no code. A passkey that verifies the person (a fingerprint, a face or a device PIN) is two factors in one gesture, so nothing more is asked after it. It is off by default, and needs two-factor authentication on with passkeys among its methods. Turn it on in one of these places, the first that has it winning:
+
+```php
+// config/pollora/portcullis.php
+return [
+    'two_factor' => [
+        'enabled' => true,
+        'passwordless' => true,
+    ],
+];
+```
+
+- the constant or environment variable `PORTCULLIS_PASSWORDLESS=true`, which locks the switch on the screen;
+- the `passwordless` key of the `two_factor` section of the file;
+- the **Allow signing in with a passkey alone** switch in **Settings › Secure login**, which is refused while two-factor authentication is off or passkeys are not allowed;
+- `wp portcullis passwordless on`, `off` or `status` from a terminal. No code is asked there, and a constant or a file that fixes the setting is not overridden.
+
+The login screen then shows **Sign in with a passkey** under the form, and browsers that can suggest passkeys do so from the login field. The password keeps working: the setting adds a way in, it does not remove one.
+
+- Only passkeys the authenticator keeps itself work this way (so-called discoverable passkeys). From 2.7 a passkey records whether its authenticator keeps it itself. One that says it does not is refused here, and passkeys added earlier, which recorded nothing, are accepted.
+- The account is found from the handle the passkey carries. Wrong answers are counted like wrong codes, and by address.
+- The page holds no challenge. Its script asks for one, and each address is given 30 per 10 minutes at most. Addresses are counted behind `PORTCULLIS_TRUSTED_PROXIES`, and those of `PORTCULLIS_ALLOWLIST` are not counted. **Behind a reverse proxy or a CDN, list it in `PORTCULLIS_TRUSTED_PROXIES` first**: otherwise every visitor shares one quota, and anyone can use it up.
+- An account that keeps only its passkeys is no longer spared the second step on a trusted browser: its passkey signs it in by itself, and its password alone opens nothing.
+- Plugins that refuse accounts on `wp_authenticate_user` still can, and only `wp-login.php`, posted to, reads a passkey answer: XML-RPC, REST and AJAX do not.
+- **Tools › Site Health** has a test for it. It says when it is on but cannot work (two-factor authentication off, passkeys not allowed, no WebAuthn library, no HTTPS under a domain name), and when a reverse proxy has not been listed. The settings screen shows the same notices.
+- The way out is the same as for passkeys alone: a recovery code, then `wp portcullis passwordless off` or `wp portcullis 2fa reset <login>`.
+
 ## What it does not cover
 
 - Code that opens a session itself with `wp_set_auth_cookie()` (single sign-on, social login, magic links, WooCommerce registration and checkout) is not asked for a code. After a password reset, no session is opened for an account that owes one.
+- From 2.7, **Lost your password?** answers the same for an account that exists and one that does not (it is sent to "check your email"), under `PORTCULLIS_GENERIC_LOGIN_ERRORS`, on by default.
 - Code that only checks a password, such as `Auth::once()` or `Auth::validate()`, is satisfied by the password outside XML-RPC, REST and AJAX. Do not grant access on that check alone.
 
 ## Multisite
