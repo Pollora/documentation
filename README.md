@@ -46,6 +46,7 @@ This repository is the source of the documentation of **Pollora, the Laravel fra
 - [Roles & Capabilities](roles.md) — `$user->can()`, `@can`, `#[Role]`, `#[ModifyRole]`, post types with their own capabilities
 - [WP REST API](wp-rest-api.md) — `#[WpRestRoute]` attribute, custom REST endpoints
 - [Abilities](abilities.md) — `#[Ability]` attribute, the WordPress Abilities API for AI agents and MCP
+- [MCP Connector](mcp-connector.md) — Let Claude manage a site over MCP with OAuth 2.1: the plugin, `pollora/content-abilities` and `pollora/oauth-server`, on classic WordPress, Bedrock and Pollora
 - [WP-CLI Commands](wp-cli-commands.md) — Custom Artisan-style WP-CLI commands
 - [WordPress Config](wordpress-config.md) — Managing WordPress constants via Laravel config
 - [WordPress Logging](wordpress-logging.md) — WordPress error logging through Laravel
