@@ -2,7 +2,7 @@
 
 Pollora does not install or manage a WordPress network. A network you create yourself runs, with the limits below. `pollora:doctor` prints them whenever it finds `MULTISITE` (check `multisite`, also in Tools > Site Health).
 
-Measured on a sub-directory network (main site + `/site2/`), WordPress 7.1, SQLite and PHP's built-in server. Anything not listed there is not verified.
+Unless stated otherwise, measured on a sub-directory network (main site + `/site2/`), WordPress 7.1, SQLite and PHP's built-in server. Anything not listed there is not verified.
 
 ## Declare the network
 
@@ -40,6 +40,28 @@ Measured on a sub-directory network (main site + `/site2/`), WordPress 7.1, SQLi
 - **Laravel queries on WordPress tables read the main site's tables** whichever site is served: the installed check and, with `wordpress.api_plugins`, the plugin list of `/api/` requests.
 - **The discovery cache is keyed by path, not by site.** Not verified when sites activate different themes or plugins.
 
+## Sign in on a subdomain network with a mapped domain
+
+For an existing subdomain network, set `subdomain_install` to `true` in the example above. In this test, each hostname points to the same Pollora project. WordPress stores the site’s public address in `home` and its WordPress address in `siteurl`:
+
+| Site | home | siteurl |
+| --- | --- | --- |
+| Main | `https://network.test` | `https://network.test/cms` |
+| Subdomain | `https://blue.network.test` | `https://blue.network.test/cms` |
+| Mapped domain | `https://orange.test` | `https://orange.test/cms` |
+
+All three homepages can work even when the mapped site cannot sign in. On a subdomain network, [WordPress normally sets the cookie domain](https://developer.wordpress.org/reference/functions/ms_cookie_constants/) to the network domain. In this example the browser accepts a cookie for `.network.test` on the first two hosts and rejects it on `orange.test`. The login page there reports that cookies are blocked.
+
+If separate sign-ins are appropriate, add this entry to the existing `constants` array in `config/wordpress.php`:
+
+```php
+'COOKIE_DOMAIN' => '',
+```
+
+WordPress then sends cookies without a Domain attribute. **This changes sign-in on the whole network.** A login on `blue.network.test` no longer signs you in on `network.test`. Use a fresh browser session for each case when comparing the two settings.
+
+Tested locally with Pollora 13.46.1, WordPress 7.2, MySQL 8.4 and Chromium over HTTPS. Each host served its own theme and REST index. With separate sign-ins, each dashboard opened under `/cms/wp-admin/`. Network Admin linked to `https://network.test/cms/wp-admin/network/` and required a network administrator. These checks exercised WordPress logins with Laravel sessions disabled on WordPress routes.
+
 ## Administer a sub-site (sub-directory network)
 
 On a sub-directory network the URLs of a sub-site are `/site2/wp-admin/`, `/site2/wp-login.php`, `/site2/wp-includes/...`. WordPress lives in `cms/`, so those paths are not files: the front controller answers. Without a rule, `/site2/wp-login.php` redirects to itself and `/site2/wp-admin/css/...` is a 404. A sub-domain network does not need this.
@@ -74,4 +96,4 @@ rewrite ^/(?!cms/)[_0-9a-zA-Z-]+/((wp-admin|wp-includes)(/.*)?|(wp-login|wp-sign
 
 ## Not verified
 
-The `--network` option of the schedule commands (read in code, not run), subdomain networks, WP-CLI with `--url`, WooCommerce and other plugins in a network, Laravel sessions and cookies across sites, the nginx rules above, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
+The `--network` option of the schedule commands (read in code, not run), subdomain configurations beyond the three-host test above, WP-CLI with `--url`, WooCommerce and other plugins in a network, Laravel sessions and cookies across sites, the nginx rules above, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
