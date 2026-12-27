@@ -50,7 +50,7 @@ DDEV's default nginx configuration blocks them too, so a local site can answer 4
 
 Activate the plugin and open **Settings → MCP Connector**. Until a client holds a live access token, that address opens a setup assistant that checks the environment (and states the exact change for any failure), lets you choose read-only mode and whether clients may register themselves, then hands you the server URL, of the form `https://example.com/wp-json/mcp/connector`, with a walkthrough per client. A last step runs a real connection end to end and reports which stage stopped.
 
-In Claude, add a custom connector with that URL, sign in to WordPress when Claude sends you to the site, read what it asks for, and approve. Claude registers itself as a client, so there is nothing to create beforehand.
+In Claude, add a custom connector with that URL, sign in to WordPress when Claude sends you to the site, read what it asks for, and approve. Claude either registers itself as a client or identifies itself with the address of its metadata document, so there is nothing to create beforehand.
 
 Once a client is connected, the settings page opens on its panels: Dashboard, Connect, Tools, Security, Applications and Advanced. **Applications** lists the clients and the tokens they hold, and revokes them. A token carries the scope you approved (`read`, or `read` and `write`) and reaches only the MCP routes: it does not open the rest of the REST API. The tools are grouped (posts and pages, taxonomies, media, menus, users, site information) and each group can be switched off; users are off by default.
 
@@ -85,7 +85,7 @@ require_once __DIR__ . '/vendor/pollora/content-abilities/bootstrap.php';
 
 ## Add OAuth to your own plugin
 
-`pollora/oauth-server` gives a plugin the server MCP Connector uses: authorization code flow with mandatory PKCE (S256), refresh token rotation with replay detection, token revocation, dynamic client registration with a rate limit and a cap, and bearer authentication. Client secrets are stored as password hashes, tokens and codes as SHA-256 digests.
+`pollora/oauth-server` gives a plugin the server MCP Connector uses: authorization code flow with mandatory PKCE (S256), refresh token rotation with replay detection, token revocation, clients identified by their metadata document, dynamic client registration with a rate limit and a cap, and bearer authentication. Client secrets are stored as password hashes, tokens and codes as SHA-256 digests.
 
 ```php
 use Pollora\OAuthServer\Configuration;
@@ -107,6 +107,14 @@ $server->register();
 
 To read what the current request was granted, use `Scope::currentAllowsWrite()`.
 
+## How a client identifies itself
+
+The MCP specification of 2026-07-28 recommends OAuth Client ID Metadata Documents: the `client_id` is an HTTPS URL, and the server reads there the client's name and redirect addresses. Nothing is stored in the list of clients. Dynamic registration, which the specification deprecates, still works.
+
+Since oauth-server 0.2 and the MCP Connector release that ships it, both are accepted while registration is open. A library user can set them apart with `clientDocumentsOpen`, and decide on hosts with the filter named by `Names::$clientHostFilter` (`mcp_connector_oauth_client_host_allowed` with the plugin).
+
+Fetching a document is the one request the server sends to an address a stranger chose. It goes only to a public address, without following redirects, pinned to the address that was checked. It needs the PHP cURL extension, and nothing is fetched through a WordPress HTTP proxy.
+
 A plugin that already ran its own server passes the option, cron and filter names it has always used, through `Names`, so that the clients, tokens and schedule of an existing site carry over. The filters are `maxClientsFilter` (the cap on self-registered clients, 100 by default) and `rateLimitFilter` (`['limit' => 20, 'window' => 3600]`).
 
 ## Security model
@@ -116,6 +124,7 @@ A plugin that already ran its own server passes the option, cron and filter name
 - Spending a refresh token twice revokes the whole family.
 - Deleting a user revokes their tokens.
 - Registration is rate limited per address and capped; an administrator can close it.
+- A client running on your computer cannot prove its identity, and the consent screen says so.
 
 ## Upgrading to MCP Connector 3.0
 
