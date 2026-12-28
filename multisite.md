@@ -62,6 +62,14 @@ WordPress then sends cookies without a Domain attribute. **This changes sign-in 
 
 Tested locally with Pollora 13.46.1, WordPress 7.2, MySQL 8.4 and Chromium over HTTPS. Each host served its own theme and REST index. With separate sign-ins, each dashboard opened under `/cms/wp-admin/`. Network Admin linked to `https://network.test/cms/wp-admin/network/` and required a network administrator. These checks exercised WordPress logins with Laravel sessions disabled on WordPress routes.
 
+## Laravel sessions on a network
+
+The session and CSRF cookies of Laravel (the ones a `Route::wp()` route uses) are separate from the WordPress sign-in cookies, and they do not depend on `COOKIE_DOMAIN`. With `SESSION_DOMAIN` left empty, which is the default, each host gets its own session: the cookie has no `Domain` attribute, so the main site, a subdomain and a mapped domain never share one, and a form token issued on one host is refused (HTTP 419) on another. The `wp` guard follows the WordPress cookies, not the Laravel session.
+
+**Leave `SESSION_DOMAIN` empty on a network that has a mapped domain.** Set to the network domain (for example `.network.test`), it shares one session between the main site and its subdomains, but a browser rejects that cookie on a mapped domain such as `orange.test`: every request starts a new session and every form answers 419. That is how Laravel treats a cookie domain, not something Pollora adds.
+
+Measured with requests sent to the three hosts of the example above through the real session, cookie-encryption and CSRF middleware (database session driver), not in a browser. Only the `database` driver was exercised.
+
 ## Administer a sub-site (sub-directory network)
 
 On a sub-directory network the URLs of a sub-site are `/site2/wp-admin/`, `/site2/wp-login.php`, `/site2/wp-includes/...`. WordPress lives in `cms/`, so those paths are not files: the front controller answers. Without a rule, `/site2/wp-login.php` redirects to itself and `/site2/wp-admin/css/...` is a 404. A sub-domain network does not need this.
@@ -96,4 +104,4 @@ rewrite ^/(?!cms/)[_0-9a-zA-Z-]+/((wp-admin|wp-includes)(/.*)?|(wp-login|wp-sign
 
 ## Not verified
 
-The `--network` option of the schedule commands (read in code, not run), subdomain configurations beyond the three-host test above, WP-CLI with `--url`, WooCommerce and other plugins in a network, Laravel sessions and cookies across sites, the nginx rules above, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
+The `--network` option of the schedule commands (read in code, not run), subdomain configurations beyond the three-host test above, WP-CLI with `--url`, WooCommerce and other plugins in a network, a real browser across real hostnames for the Laravel session cookie, session drivers other than `database`, the nginx rules above, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
