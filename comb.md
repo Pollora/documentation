@@ -30,7 +30,7 @@ Six are **off by default**, because something may rely on them:
 | `pings` | Pingbacks and trackbacks sent (`outgoing`) and received (`incoming`, with the `/trackback/` rules), and the HEAD requests sent to every media link on publication (`enclosures`). XML-RPC methods are left alone. | the site uses no ping service |
 | `comments` | Comments and pings closed (`close`), and the Comments menu, admin bar entry, dashboard widget and Recent Comments widget gone (`hide_ui`), on every content type except those of `keep` (`['product']`: WooCommerce reviews). The `/wp/v2/comments` route stays: the editor's notes use it. | the site takes no comments |
 | `nice_search` | `/?s=terms` moves to `/search/terms/` (301), and Yoast SEO advertises that URL. A search with other parameters keeps its URL. Needs pretty permalinks. | caches and analytics can follow the new URL |
-| `admin` | The administration, lighter: the Events and News widget (a request to wordpress.org each time it loads) and the welcome panel (`dashboard`), the footer text and the version and update notice (`footer`), the assets WordPress 7.2 prefetches from the login screen and the dashboard (`prefetch`), the Post via email settings (`post_by_email`). Option `admin_bar` (off) also hides the admin bar on the site, never in the administration. The Heartbeat is left alone: it keeps the editing locks and the autosave. | nobody needs these screens; updates stay on the Updates screen |
+| `admin` | The administration, lighter: the Events and News widget (a request to wordpress.org each time it loads) and the welcome panel (`dashboard`), the footer text and the version and update notice (`footer`), the assets WordPress 7.2 prefetches from the login screen and the dashboard (`prefetch`), the Post via email settings (`post_by_email`), the WordPress menu of the admin bar (`wp_logo`). Option `admin_bar` (off) also hides the admin bar on the site, never in the administration. The Heartbeat is left alone: it keeps the editing locks and the autosave. | nobody needs these screens; updates stay on the Updates screen |
 
 What gives the WordPress version away (the generator tag, `X-Pingback`, RSD, `?ver=`), XML-RPC and the security headers belong to [Hornet](security.md); the login, account enumeration and application passwords to [Portcullis](login-security.md). Comb does not touch them.
 
@@ -50,7 +50,7 @@ php artisan vendor:publish --tag=comb-config
 define('COMB_CONFIG', [
     'feeds' => true,
     'comments' => ['close' => true, 'hide_ui' => true, 'keep' => ['product']],
-    'admin' => ['footer' => false, 'admin_bar' => true],
+    'admin' => ['footer' => false, 'wp_logo' => true, 'admin_bar' => true],
 ]);
 ```
 
