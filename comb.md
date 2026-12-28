@@ -21,7 +21,7 @@ Four modules are **on by default**, because nothing known breaks without what th
 | `emoji` | The emoji detection script and styles, on the site and in embeds. Option `admin` (off) does the same in the administration and the classic editor. Emojis in feeds and e-mails keep their images. |
 | `self_pings` | Pingbacks a post sends to another post of the same site, which WordPress 7.1 and later approve on their own. |
 
-Five are **off by default**, because something may rely on them:
+Seven are **off by default**, because something may rely on them:
 
 | Module | What goes | Turn it on when |
 |---|---|---|
@@ -30,6 +30,8 @@ Five are **off by default**, because something may rely on them:
 | `pings` | Pingbacks and trackbacks sent (`outgoing`) and received (`incoming`, with the `/trackback/` rules), and the HEAD requests sent to every media link on publication (`enclosures`). XML-RPC methods are left alone. | the site uses no ping service |
 | `comments` | Comments and pings closed (`close`), and the Comments menu, admin bar entry, dashboard widget and Recent Comments widget gone (`hide_ui`), on every content type except those of `keep` (`['product']`: WooCommerce reviews). The `/wp/v2/comments` route stays: the editor's notes use it. | the site takes no comments |
 | `nice_search` | `/?s=terms` moves to `/search/terms/` (301), and Yoast SEO advertises that URL. A search with other parameters keeps its URL. Needs pretty permalinks. | caches and analytics can follow the new URL |
+| `admin` | The administration, lighter: the Events and News widget (a request to wordpress.org each time it loads) and the welcome panel (`dashboard`), the footer text and the version and update notice (`footer`), the assets WordPress 7.2 prefetches from the login screen and the dashboard (`prefetch`), the Post via email settings (`post_by_email`), the WordPress menu of the admin bar (`wp_logo`), the first entry of the Tools menu, Available Tools (`available_tools`; Import, Export and Site Health stay). Option `admin_bar` (off) also hides the admin bar on the site, never in the administration. The Heartbeat is left alone: it keeps the editing locks and the autosave. | nobody needs these screens; updates stay on the Updates screen |
+| `menu` | The side menu with fewer entries. Option `groups` gathers entries into groups: `'Content' => ['edit.php', 'edit.php?post_type=page', 'upload.php']`. A group is one entry, placed where its first entry was, with that entry's icon. Its submenu lists each gathered entry, then the screens under it, none dropped, so the group of the current screen opens in place and nothing has to be hovered. The colours come from the admin colour scheme. A group needs two entries that exist; the other entries stay where they are. | the menu has more entries than the team uses |
 
 What gives the WordPress version away (the generator tag, `X-Pingback`, RSD, `?ver=`), XML-RPC and the security headers belong to [Hornet](security.md); the login, account enumeration and application passwords to [Portcullis](login-security.md). Comb does not touch them.
 
@@ -49,6 +51,7 @@ php artisan vendor:publish --tag=comb-config
 define('COMB_CONFIG', [
     'feeds' => true,
     'comments' => ['close' => true, 'hide_ui' => true, 'keep' => ['product']],
+    'admin' => ['footer' => false, 'wp_logo' => true, 'available_tools' => false, 'admin_bar' => true],
 ]);
 ```
 
