@@ -125,6 +125,7 @@ A plugin that already ran its own server passes the option, cron and filter name
 - Deleting a user revokes their tokens.
 - Registration is rate limited per address and capped; an administrator can close it.
 - A client running on your computer cannot prove its identity, and the consent screen says so.
+- An access token is honoured by REST requests only, so it opens neither `admin-ajax.php` nor the consent screen. This needs `pollora/oauth-server` 0.2.1 or MCP Connector 3.1.1: update from any earlier version, then revoke under **Applications** any write access you do not recognise.
 
 ## Upgrading to MCP Connector 3.0
 
