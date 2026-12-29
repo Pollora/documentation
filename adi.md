@@ -89,7 +89,7 @@ Runs are carried by Action Scheduler when it is there, by WP-Cron otherwise. On 
 | --- | --- | --- |
 | Action | `#[OnAction('save_post')]`, `Trigger::action('save_post')` | when the action fires |
 | Schedule | `#[OnSchedule('daily')]` | at each WP-Cron recurrence |
-| Command | `#[OnCommand]` | with `wp adi run <agent> [--input=<json>]` |
+| Command | `#[OnCommand]` | with `wp adi run <agent> [--input=<json>] [--dry-run]` |
 | Your code | nothing | `$start()->start('seo-writer', Trigger::manual(), ['post' => 42])` |
 
 A trigger only queues the run: no model is called in the request that triggers.
@@ -153,7 +153,23 @@ public function createdId(mixed $result): ?string; // what a creation made
 public function restore(string $type, string $id, ?array $before): true|WP_Error; // needed to undo
 ```
 
-**A write ability without them cannot be undone, and always waits for a person.** So does one without `restore`, or whose `restorable()` says no: its changes are recorded as final. The write abilities of `pollora/content-abilities` 0.2 have all four; removing a term, a file or a menu item, and deleting a post for good, stay final. Those of WordPress itself have none. With `pollora/abilities` 1.3, a `Preview` given to `Ability::create()` provides these methods. Its changeset only says that it was called, and with what. Undoing a run and the diff of a dry run are not there yet.
+**A write ability without them cannot be undone, and always waits for a person.** So does one without `restore`, or whose `restorable()` says no: its changes are recorded as final. The write abilities of `pollora/content-abilities` 0.2 have all four; removing a term, a file or a menu item, and deleting a post for good, stay final. Those of WordPress itself have none. With `pollora/abilities` 1.3, a `Preview` given to `Ability::create()` provides these methods. Its changeset only says that it was called, and with what. Undoing a run is not there yet.
+
+## Dry runs
+
+A dry run reads as usual and writes nothing: each write is kept as a pending change, with what the object holds and what it would hold, and nobody is asked to approve. An agent declared with `#[DryRun]` or `dryRun()` only ever simulates; any other can be asked to, per task:
+
+```php
+$start()->start('seo-writer', Trigger::manual(), ['post' => 42], dryRun: true);
+```
+
+```bash
+wp adi run seo-writer --dry-run
+```
+
+A call is refused, and nothing is kept, when it could not be undone, or when it touches what an earlier call of the same run already proposes to change: each one is read against the site as it is. A creation gives no id, so nothing later in the run can use what it would have made.
+
+A pending change can be applied for 7 days (`new Retention(pendingDays: 7)`), then it is erased. It is kept that long on a redacted site too. Applying a changeset is not there yet.
 
 ## Watching runs
 
@@ -161,7 +177,7 @@ With `HookObserver`, each fact of a run is an action that receives a `RunEvent`:
 
 ## Retention and personal data
 
-The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Changesets, the arguments and values they hold included, are kept 90 days (`new Retention(changesetDays: 90)`). Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
+The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Changesets, the arguments and values they hold included, are kept 90 days (`new Retention(changesetDays: 90)`), pending changes of [dry runs](#dry-runs) 7 days. Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
 
 ## Stopping agents
 
