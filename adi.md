@@ -40,13 +40,14 @@ use Pollora\Adi\Application\{ExecuteRun, ObservedRunJournal, PurgeRuns, Redacted
 use Pollora\Adi\Domain\Run\Retention;
 use Pollora\Adi\Infrastructure\Pricing\ConfiguredPricingSource;
 use Pollora\Adi\Infrastructure\Routing\ConfiguredModelRouter;
-use Pollora\Adi\Infrastructure\WordPress\{AbilityToolGateway, AgentAccount, AiClientModelGateway, HookObserver, LedgerSchema, RunCommand, RunScheduler, RunSchema, Triggers, WordPressDispatcher, WpdbApprovalStore, WpdbBudgetLedger, WpdbConversationStore, WpdbKillSwitch, WpdbRunContent, WpdbRunJournal, WpdbRunStore};
+use Pollora\Adi\Infrastructure\WordPress\{AbilityToolGateway, AgentAccount, AiClientModelGateway, Capabilities, HookObserver, LedgerSchema, RunCommand, RunScheduler, RunSchema, Triggers, WordPressDispatcher, WpdbApprovalStore, WpdbBudgetLedger, WpdbConversationStore, WpdbKillSwitch, WpdbRunContent, WpdbRunJournal, WpdbRunStore};
 
 global $wpdb;
 
 (new RunSchema($wpdb))->install();    // at boot: an update does not fire activation
 (new LedgerSchema($wpdb))->install();
-(new AgentAccount)->register();       // closes sign-in to agent users
+(new AgentAccount)->register();       // closes sign-in and rights on agents to agent users
+(new Capabilities)->install();        // without it, nobody may approve
 
 $agents = Adi::agents();
 $retention = new Retention(days: 30);
@@ -117,7 +118,24 @@ $decide->approve($approvalId, get_current_user_id());
 $decide->refuse($approvalId, get_current_user_id(), 'Keep that page.');
 ```
 
-adi does not check **who** may decide yet: check the rights of the user before calling.
+Pass the id of the user who is asking, never one they sent. A user who does not exist, runs an agent or lacks `adi_approve` is refused.
+
+With `new DecideApproval(…, fourEyes: true)`, whoever asked for a run cannot approve its calls, but can still refuse them. This only covers runs someone asked for: one started by an action, a schedule or `wp adi run` without `--user` has no such person, so whoever published the post that started it can approve it.
+
+## Rights
+
+`(new Capabilities)->install()` gives each role its rights once. A right you then take back from a role stays taken back; `uninstall()` removes them all.
+
+| Capability | Allows | Given to |
+| --- | --- | --- |
+| `adi_view` | Read the dashboard and the journal | Administrator, editor |
+| `adi_run_tasks` | Give a task to an existing agent | Administrator, editor |
+| `adi_approve` | Approve or refuse what an agent asks | Administrator, editor |
+| `adi_manage_agents` | Create and change agents and missions | Administrator |
+| `adi_manage_budgets` | Set budgets and prices | Administrator |
+| `adi_kill_switch` | Stop agents and let them work again | Administrator |
+
+Only `adi_approve` is enforced by adi today. Code that lets someone start a run or stop an agent checks `(new AgentAccount)->may($userId, Capability::RunTasks)` or `Capability::KillSwitch` first. An approved call acts with the rights of the agent and of who asked for the run, not of who approved it.
 
 ## Watching runs
 
