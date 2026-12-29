@@ -106,7 +106,7 @@ A trigger only queues the run: no model is called in the request that triggers.
 
 ## Approvals
 
-A destructive call, a call whose effect is not declared and, with `requiresApproval()`, any write, wait for a person.
+A destructive call, a call whose effect is not declared, a write that cannot be undone (see [Changesets](#changesets)) and, with `requiresApproval()`, any write, wait for a person.
 
 ```php
 use Pollora\Adi\Application\DecideApproval;
@@ -137,13 +137,28 @@ With `new DecideApproval(…, fourEyes: true)`, whoever asked for a run cannot a
 
 Only `adi_approve` is enforced by adi today. Code that lets someone start a run or stop an agent checks `(new AgentAccount)->may($userId, Capability::RunTasks)` or `Capability::KillSwitch` first. An approved call acts with the rights of the agent and of who asked for the run, not of who approved it.
 
+## Changesets
+
+A write is recorded with what it changed when the class of its ability can tell: a subclass of `WP_Ability`, registered with `ability_class`, that has these methods.
+
+```php
+public function preview(mixed $input): array|WP_Error; // writes nothing
+// [['type' => 'post', 'id' => '42', 'before' => [...], 'after' => [...], 'reversible' => true], ...]
+
+public function state(string $type, string $id, array $fields): ?array; // the same fields, as they are now
+
+public function createdId(mixed $result): ?string; // what a creation made
+```
+
+**A write ability without them cannot be undone, and always waits for a person.** That is the case of the write abilities of WordPress and of `pollora/content-abilities` today. Its changeset only says that it was called, and with what. Undoing a run and the diff of a dry run are not there yet.
+
 ## Watching runs
 
 With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`.
 
 ## Retention and personal data
 
-The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
+The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Changesets, the arguments and values they hold included, are kept 90 days (`new Retention(changesetDays: 90)`). Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
 
 ## Stopping agents
 
