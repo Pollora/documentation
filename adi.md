@@ -106,7 +106,9 @@ A trigger only queues the run: no model is called in the request that triggers.
 
 ## Approvals
 
-A destructive call, a call whose effect is not declared, a write that cannot be undone (see [Changesets](#changesets)) and, with `requiresApproval()`, any write, wait for a person.
+A destructive call, a call whose effect is not declared, a write that cannot be undone (see [Changesets](#changesets)), a call that publishes and, with `requiresApproval()`, any write, wait for a person.
+
+A call publishes when what its ability says it would change gives an object a `post_status` or a `status` other than draft, pending, auto-draft, inherit or trash: publication, scheduling, a private post, a custom status, a menu item. Uploaded media do not wait, although their file has a public URL, and neither do terms or empty menus.
 
 ```php
 use Pollora\Adi\Application\DecideApproval;
