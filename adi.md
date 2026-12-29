@@ -167,13 +167,30 @@ $start()->start('seo-writer', Trigger::manual(), ['post' => 42], dryRun: true);
 wp adi run seo-writer --dry-run
 ```
 
-A call is refused, and nothing is kept, when it could not be undone, or when it touches what an earlier call of the same run already proposes to change: each one is read against the site as it is. A creation gives no id, so nothing later in the run can use what it would have made.
+A call is refused, and nothing is kept, when it could not be undone, or when it touches what an earlier call of the same run already proposes to change, a change of status included: each one is read against the site as it is. Two calls can still depend on each other in ways only the second write shows; applying then stops there, and says so. A creation gives no id, so nothing later in the run can use what it would have made.
 
-A pending change can be applied for 7 days (`new Retention(pendingDays: 7)`), then it is erased. It is kept that long on a redacted site too. Applying a changeset is not there yet.
+A pending change can be applied for 7 days (`new Retention(pendingDays: 7)`), then it is erased. It is kept that long on a redacted site too.
+
+### Applying what was proposed
+
+```php
+use Pollora\Adi\Application\ApplyChangeset;
+
+$changesets = new WpdbChangesetStore($wpdb);
+$apply = new ApplyChangeset($agents, $runs, $journal, $changesets, new AbilityToolGateway($agents, changesets: $changesets), new AgentAccount, $killSwitch, $retention);
+
+$application = $apply->apply($runId, get_current_user_id()); // applied, calls, error
+```
+
+Applying is approving: it needs a person with `adi_approve`, publications included, and takes `fourEyes: true` as `DecideApproval` does. The run must have completed. The calls are made again through their abilities, with the rights of the agent and of who started the run, never by writing the values read earlier.
+
+Every call is checked before the first one is made: each must still change the same objects, from the same values to the same values. One that would not, because someone edited the object since, refuses the whole changeset and nothing is written. Only the fields a call touches are compared. Some of them follow others: WordPress moves the date of a draft each time it is saved, so publishing a draft edited since the simulation is refused.
+
+A call that fails while applying stops the ones after it. What was already written stays, and the result says how many calls were made. Each pending change is made once, whatever the number of requests.
 
 ## Watching runs
 
-With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`.
+With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`, `changeset_applied`.
 
 ## Retention and personal data
 
