@@ -148,9 +148,10 @@ public function preview(mixed $input): array|WP_Error; // writes nothing
 public function state(string $type, string $id, array $fields): ?array; // the same fields, as they are now
 
 public function createdId(mixed $result): ?string; // what a creation made
+public function restore(string $type, string $id, ?array $before): true|WP_Error; // needed to undo
 ```
 
-**A write ability without them cannot be undone, and always waits for a person.** That is the case of the write abilities of WordPress and of `pollora/content-abilities` today. Its changeset only says that it was called, and with what. Undoing a run and the diff of a dry run are not there yet.
+**A write ability without them cannot be undone, and always waits for a person.** So does one without `restore`, or whose `restorable()` says no: its changes are recorded as final. The write abilities of `pollora/content-abilities` 0.2 have all four; removing a term, a file or a menu item, and deleting a post for good, stay final. Those of WordPress itself have none. With `pollora/abilities` 1.3, a `Preview` given to `Ability::create()` provides these methods. Its changeset only says that it was called, and with what. Undoing a run and the diff of a dry run are not there yet.
 
 ## Watching runs
 
