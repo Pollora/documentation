@@ -1,0 +1,142 @@
+# AI Agents (adi)
+
+[`pollora/adi`](https://github.com/Pollora/adi) runs AI agents declared in code: they act through [abilities](abilities.md) only, under a dedicated user, within a budget, and ask a person before a destructive call.
+
+> **In development.** adi is not released yet, and no real model provider has been tried. This page describes its main branch, and can change.
+
+## Requirements
+
+PHP 8.3 and WordPress 7.0 or later, for the AI Client and the Abilities API, with a provider configured in WordPress.
+
+## Declaring an agent
+
+```php
+use Pollora\Adi\Adi;
+use Pollora\Adi\Domain\Agent\Trigger;
+
+Adi::agent('seo-writer')
+    ->instructions('Write a meta description for the post you are given.')
+    ->uses('my-site/read-post', 'my-site/write-meta') // abilities your site registers
+    ->budget(perRun: 0.10, perMonth: 15)
+    ->requiresApproval()
+    ->on(Trigger::command('run'), Trigger::schedule('daily'));
+```
+
+The same agent can be a class with `#[Agent]`, `#[Uses]`, `#[Budget]`, `#[RequiresApproval]`, `#[OnAction]`, `#[OnSchedule]` and `#[OnCommand]`, found by discovery. An agent without a budget has no cap of its own.
+
+Each agent acts as its own user, `adi-{agent}`, which can only read until you grant more:
+
+```bash
+wp user add-cap adi-seo-writer edit_posts
+```
+
+## Wiring it
+
+adi has no service container of its own: your code connects its parts, once, when it boots.
+
+```php
+use Pollora\Adi\Adi;
+use Pollora\Adi\Application\{ExecuteRun, ObservedRunJournal, PurgeRuns, RedactedRunJournal, SettleRun, StartRun, SweepRuns};
+use Pollora\Adi\Domain\Run\Retention;
+use Pollora\Adi\Infrastructure\Pricing\ConfiguredPricingSource;
+use Pollora\Adi\Infrastructure\Routing\ConfiguredModelRouter;
+use Pollora\Adi\Infrastructure\WordPress\{AbilityToolGateway, AgentAccount, AiClientModelGateway, HookObserver, LedgerSchema, RunCommand, RunScheduler, RunSchema, Triggers, WordPressDispatcher, WpdbApprovalStore, WpdbBudgetLedger, WpdbConversationStore, WpdbKillSwitch, WpdbRunContent, WpdbRunJournal, WpdbRunStore};
+
+global $wpdb;
+
+(new RunSchema($wpdb))->install();    // at boot: an update does not fire activation
+(new LedgerSchema($wpdb))->install();
+(new AgentAccount)->register();       // closes sign-in to agent users
+
+$agents = Adi::agents();
+$retention = new Retention(days: 30);
+$runs = new WpdbRunStore($wpdb);
+$journal = new RedactedRunJournal(new ObservedRunJournal(new WpdbRunJournal($wpdb), new HookObserver), $retention);
+$approvals = new WpdbApprovalStore($wpdb);
+$killSwitch = new WpdbKillSwitch($wpdb);
+$dispatcher = new WordPressDispatcher;
+
+$execute = fn () => new ExecuteRun(
+    $agents,
+    $runs,
+    $journal,
+    new WpdbConversationStore($wpdb),
+    new ConfiguredModelRouter(['standard' => ['anthropic/your-model']]),
+    new AiClientModelGateway,
+    new AbilityToolGateway($agents),
+    new WpdbBudgetLedger($wpdb),
+    new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 'output' => 15]]), // per million tokens
+    $killSwitch,
+    $approvals,
+);
+$sweep = fn () => new SweepRuns($agents, $runs, $journal, $dispatcher, new SettleRun($runs, $journal, $approvals, $dispatcher));
+$purge = fn () => new PurgeRuns(new WpdbRunContent($wpdb), $retention);
+$start = fn () => new StartRun($agents, $runs, $dispatcher, $killSwitch);
+
+(new RunScheduler($execute, $sweep, $purge))->register();
+(new Triggers($agents, $start))->register();
+(new RunCommand($agents, $start))->register();
+```
+
+`anthropic/your-model` and its price are placeholders: a model without a price is refused.
+
+Runs are carried by Action Scheduler when it is there, by WP-Cron otherwise. On a quiet site, or with `DISABLE_WP_CRON`, call `wp-cron.php` from a system cron.
+
+## Starting a run
+
+| Trigger | Declared with | Starts |
+| --- | --- | --- |
+| Action | `#[OnAction('save_post')]`, `Trigger::action('save_post')` | when the action fires |
+| Schedule | `#[OnSchedule('daily')]` | at each WP-Cron recurrence |
+| Command | `#[OnCommand]` | with `wp adi run <agent> [--input=<json>]` |
+| Your code | nothing | `$start()->start('seo-writer', Trigger::manual(), ['post' => 42])` |
+
+A trigger only queues the run: no model is called in the request that triggers.
+
+**What an action tells the agent:** the name of the hook and, for each argument, a number, a boolean or the type and id of a WordPress object. A string is kept only when it names a post status, a post type or a taxonomy, or is the value of `when`, so that a password or a key never reaches the model. The agent reads what it needs through an ability, which checks its rights.
+
+```php
+#[OnAction('transition_post_status', when: 'publish')]
+```
+
+`when` compares with the first argument, so this also matches every later update of a published post. Nothing an agent does while it runs starts an agent. Revisions, autosaves, auto-drafts and credential hooks such as `password_reset` are ignored.
+
+> **A public action can be fired by anyone.** An agent bound to a new comment can be started by any visitor, and acts with its own rights. Give it a monthly budget, and only abilities this can safely reach.
+
+## Approvals
+
+A destructive call, a call whose effect is not declared and, with `requiresApproval()`, any write, wait for a person.
+
+```php
+use Pollora\Adi\Application\DecideApproval;
+
+$decide = new DecideApproval($runs, $journal, $approvals, new AgentAccount, new SettleRun($runs, $journal, $approvals, $dispatcher));
+
+$approvals->pending(20);                                  // ability and exact arguments
+$decide->approve($approvalId, get_current_user_id());
+$decide->refuse($approvalId, get_current_user_id(), 'Keep that page.');
+```
+
+adi does not check **who** may decide yet: check the rights of the user before calling.
+
+## Watching runs
+
+With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`.
+
+## Retention and personal data
+
+The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
+
+## Stopping agents
+
+```php
+use Pollora\Adi\Application\StopAgents;
+
+$stop = new StopAgents($agents, $runs, $journal, $killSwitch);
+$stop->stop('seo-writer'); // or $stop->stop() for every agent
+$stop->resume('seo-writer');
+```
+
+## Testing
+
+`Adi::fake()` runs an agent on responses written in advance, without WordPress, model or database. See the [README of adi](https://github.com/Pollora/adi#testing-agents).
