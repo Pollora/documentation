@@ -225,6 +225,31 @@ Adi::agents()->useSettings(new WpdbSettingsStore($wpdb));
 
 A switched off agent is not triggered, and neither starts, resumes nor applies anything. Settings that cannot be read stop the agent. A site that stops wiring the store goes back to what the code says, a switched off agent included.
 
+## Agents created in the admin
+
+A developer offers abilities to them in their meta, with the rights the user of an agent needs:
+
+```php
+wp_register_ability('my-site/summarise', [
+    // label, description, category, callbacks…
+    'meta' => [
+        'available_to_admin' => true,
+        'agent_capabilities' => ['edit_posts'],
+        'annotations' => ['readonly' => false],
+    ],
+]);
+```
+
+Install `AgentSchema`, give the registry the store with `useAuthored(new WpdbAuthoredAgentStore($wpdb))`, and register `RestAuthoring` (`adi/v1/authoring`). It takes `adi_manage_agents`; caps are set only by who also holds `adi_manage_budgets`, and writes are refused to application passwords.
+
+- Every write such an agent proposes waits for a person.
+- It never holds a right the person saving it lacks. The rights given are taken back when the ability is removed or the agent deleted.
+- An ability that stops being offered stops being usable at once.
+- The code wins: an agent it declares under the same id replaces the one of the admin.
+- `ExportAgent::php()` writes one as the PHP that declares it.
+
+Creating and editing are locked on a production site (`wp_get_environment_type()`, which is `production` when nothing sets it). `define('ADI_ADMIN_AUTHORING', true);` or `false` decides otherwise. Existing agents keep running, and can still be switched off, exported and deleted.
+
 ## Budgets set from the admin
 
 `EffectiveBudgets` gives the cap of the site, the alert threshold (80% by default) and the price of each model: what the code sets comes first and cannot be changed from the admin; for the rest, what was saved applies. Saved settings that cannot be read spend nothing. A run keeps the cap it started with. The threshold is shown on screens; nothing is sent by e-mail.
