@@ -229,6 +229,27 @@ A switched off agent is not triggered, and neither starts, resumes nor applies a
 
 `EffectiveBudgets` gives the cap of the site, the alert threshold (80% by default) and the price of each model: what the code sets comes first and cannot be changed from the admin; for the rest, what was saved applies. Saved settings that cannot be read spend nothing. A run keeps the cap it started with. The threshold is shown on screens; nothing is sent by e-mail.
 
+## Models and retention set from the admin
+
+`EffectiveSettings` gives the models of each tier, the providers each kind of data may reach and the retention: what the code sets comes first; for the rest, what was saved applies. Saved settings that cannot be read use no model, keep no content, and `retentionToPurge()` returns null: purge nothing then.
+
+```php
+$store = new WpdbSiteSettingsStore($wpdb);
+$settings = new EffectiveSettings($store, codeTiers: [], codeProviders: [], codeRetention: null);
+$router = new SettingsModelRouter($settings); // instead of ConfiguredModelRouter
+
+(new RestSiteSettings(
+    $agents,
+    fn () => $settings,
+    fn () => new ChangeSiteSettings($settings, $store),
+    fn () => (new AiClientModelGateway)->providers(), // calls the providers: keep the answer a while
+))->register();
+
+(new RestKillSwitch($agents, fn () => new StopAgents($agents, $runs, $journal, $killSwitch), fn () => $killSwitch))->register();
+```
+
+Give `$settings->retention()` to `RedactedRunJournal`, `RestApi` and `ApplyChangeset`.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
@@ -283,6 +304,8 @@ Give `$effective`, not `$prices`, to whatever takes a pricing source, `ExecuteRu
 | `POST /approvals/{id}/approve` (`comment`, `arguments`), `POST /approvals/{id}/refuse` (`comment`) | `adi_approve` |
 | `POST /approvals/{id}/preview` (`arguments`) | `adi_approve` |
 | `POST /runs/{id}/apply`, `POST /runs/{id}/undo`, `POST /runs/{id}/cancel` | `adi_approve` |
+| `POST /kill-switch` (`action` stop or resume, `agent`) | `adi_kill_switch` |
+| `GET /settings`, `POST /settings` (`tiers`, `providers`, `retention`, `start_over`) | `adi_manage_agents` |
 | `GET /budgets`, `POST /budgets` (`site_monthly_micros`, `alert_percent`, `prices`) | `adi_manage_budgets` |
 | `POST /agents/{id}/settings` (`enabled`, `schedule`, `budget`, `approval`) | `adi_manage_agents`, plus `adi_manage_budgets` for `budget` |
 
@@ -303,6 +326,12 @@ With `HookObserver`, each fact of a run is an action that receives a `RunEvent`:
 The content of an ended run (inputs, conversation, arguments, results, reason, comments) is erased after 30 days. Changesets, the arguments and values they hold included, are kept 90 days (`new Retention(changesetDays: 90)`), pending changes of [dry runs](#dry-runs) 7 days. Runs, costs, tokens and decisions stay. With `new Retention(redacted: true)`, neither the journal nor the hooks are given content, and the rest is erased at the first purge after the run ended. The content is still sent to the model: which providers may receive personal data is what the router decides.
 
 ## Stopping agents
+
+A person with `adi_kill_switch` stops all agents or one through `POST adi/v1/kill-switch`, or on the command line with `wp adi stop [<agent>]` and `wp adi resume [<agent>]`:
+
+```php
+(new KillSwitchCommand(fn () => new StopAgents($agents, $runs, $journal, $killSwitch), fn () => $killSwitch))->register();
+```
 
 ```php
 use Pollora\Adi\Application\StopAgents;
