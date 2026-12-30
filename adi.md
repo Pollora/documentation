@@ -235,6 +235,8 @@ $fourEyes = false; // give the same answer to both use cases below
 $budgets = new WpdbBudgetLedger($wpdb);
 $conversations = new WpdbConversationStore($wpdb);
 $gateway = new AbilityToolGateway($agents, changesets: $changesets);
+$router = new ConfiguredModelRouter(['standard' => ['anthropic/your-model']]);
+$prices = new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 'output' => 15]]);
 
 (new RestApi($agents, $runs, $journal, $approvals, $changesets, budgets: $budgets, killSwitch: $killSwitch, fourEyes: $fourEyes, conversations: $conversations, preview: $gateway))->register();
 
