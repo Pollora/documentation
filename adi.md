@@ -225,6 +225,10 @@ Adi::agents()->useSettings(new WpdbSettingsStore($wpdb));
 
 A switched off agent is not triggered, and neither starts, resumes nor applies anything. Settings that cannot be read stop the agent. A site that stops wiring the store goes back to what the code says, a switched off agent included.
 
+## Budgets set from the admin
+
+`EffectiveBudgets` gives the cap of the site, the alert threshold (80% by default) and the price of each model: what the code sets comes first and cannot be changed from the admin; for the rest, what was saved applies. Saved settings that cannot be read spend nothing. A run keeps the cap it started with. The threshold is shown on screens; nothing is sent by e-mail.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
@@ -232,13 +236,15 @@ A switched off agent is not triggered, and neither starts, resumes nor applies a
 ```php
 $fourEyes = false; // give the same answer to both use cases below
 
-$budgets = new WpdbBudgetLedger($wpdb);
+$prices = new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 'output' => 15]]);
+$budgetStore = new WpdbBudgetSettingsStore($wpdb);
+$effective = new EffectiveBudgets($budgetStore, $prices); // a third argument sets the cap of the site in code
+$budgets = new WpdbBudgetLedger($wpdb, $effective->siteCap());
 $conversations = new WpdbConversationStore($wpdb);
 $gateway = new AbilityToolGateway($agents, changesets: $changesets);
 $router = new ConfiguredModelRouter(['standard' => ['anthropic/your-model']]);
-$prices = new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 'output' => 15]]);
 
-(new RestApi($agents, $runs, $journal, $approvals, $changesets, budgets: $budgets, killSwitch: $killSwitch, fourEyes: $fourEyes, conversations: $conversations, preview: $gateway))->register();
+(new RestApi($agents, $runs, $journal, $approvals, $changesets, budgets: $budgets, killSwitch: $killSwitch, fourEyes: $fourEyes, conversations: $conversations, preview: $gateway, alertPercent: fn () => $effective->alertPercent()))->register();
 
 (new RestActions(
     $agents,
@@ -249,11 +255,21 @@ $prices = new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 
     apply: fn () => new ApplyChangeset($agents, $runs, $journal, $changesets, $gateway, new AgentAccount, $killSwitch, $retention, fourEyes: $fourEyes),
     undo: fn () => new UndoRun($runs, $journal, $changesets, new WpChangeReversal, new AgentAccount),
     cancel: fn () => new CancelRun($runs, $journal, new AgentAccount),
-    estimate: fn () => new EstimateTask($agents, $router, $prices, $gateway, $runs),
+    estimate: fn () => new EstimateTask($agents, $router, $effective, $gateway, $runs),
     settings: fn () => new ChangeSettings($agents, new WpdbSettingsStore($wpdb)),
     preview: fn () => new PreviewEdit($approvals, $runs, $gateway, $gateway),
 ))->register();
+
+(new RestBudgets(
+    $agents,
+    fn () => $effective,
+    fn () => $budgets,
+    fn () => new ChangeBudgets($effective, $budgetStore),
+    fn () => $router->models(),
+))->register();
 ```
+
+Give `$effective`, not `$prices`, to whatever takes a pricing source, `ExecuteRun` included, so that the prices saved by the admin are the ones charged.
 
 | Route | Right |
 |---|---|
@@ -267,6 +283,7 @@ $prices = new ConfiguredPricingSource(['anthropic/your-model' => ['input' => 3, 
 | `POST /approvals/{id}/approve` (`comment`, `arguments`), `POST /approvals/{id}/refuse` (`comment`) | `adi_approve` |
 | `POST /approvals/{id}/preview` (`arguments`) | `adi_approve` |
 | `POST /runs/{id}/apply`, `POST /runs/{id}/undo`, `POST /runs/{id}/cancel` | `adi_approve` |
+| `GET /budgets`, `POST /budgets` (`site_monthly_micros`, `alert_percent`, `prices`) | `adi_manage_budgets` |
 | `POST /agents/{id}/settings` (`enabled`, `schedule`, `budget`, `approval`) | `adi_manage_agents`, plus `adi_manage_budgets` for `budget` |
 
 A waiting request comes with who asked, whether the reader may approve it, what the model wrote and the changes the call would make, read without writing.
