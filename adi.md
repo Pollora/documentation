@@ -207,6 +207,24 @@ What cannot be put back is listed in `unrestored`, with the reason, and the rest
 
 An undo that stops part way, on a refusal or a dead process, is asked again and carries on. Undoing also discards what the run proposed and nobody applied. WordPress hooks fire on restore as on any write, so what they did the first time, such as sending a message, is not taken back.
 
+### Changing the arguments
+
+A person who approves may put other arguments in place of those asked: `$decide->approve($approvalId, $userId, arguments: [...])`, or `arguments` on the approve route. They are checked against the ability, against the agent's rights and against the person's own permission, and count as that person's approval. What the agent asked is kept unchanged beside them, the call runs with the new ones, and the model is told what ran. `POST /approvals/{id}/preview` shows what they would change.
+
+## Admin settings
+
+An agent declared with `adminEditable(...)`, or `#[AdminEditable]`, lets the admin switch it off (`Enabled`), replace its schedules (`Schedule`), its caps (`Budget`) or how much it asks for approval (`Approval`). Everything else stays as the code says, and so does a field the code locks again. Destructive, unknown, publishing and irreversible calls, and those named for approval, wait for a person whatever the setting.
+
+Give the registry a store before agents are read:
+
+```php
+use Pollora\Adi\Infrastructure\WordPress\WpdbSettingsStore;
+
+Adi::agents()->useSettings(new WpdbSettingsStore($wpdb));
+```
+
+A switched off agent is not triggered, and neither starts, resumes nor applies anything. Settings that cannot be read stop the agent. A site that stops wiring the store goes back to what the code says, a switched off agent included.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
@@ -214,33 +232,48 @@ An undo that stops part way, on a refusal or a dead process, is asked again and 
 ```php
 $fourEyes = false; // give the same answer to both use cases below
 
-(new RestApi($agents, $runs, $journal, $approvals, $changesets))->register();
+$budgets = new WpdbBudgetLedger($wpdb);
+$conversations = new WpdbConversationStore($wpdb);
+$gateway = new AbilityToolGateway($agents, changesets: $changesets);
+
+(new RestApi($agents, $runs, $journal, $approvals, $changesets, budgets: $budgets, killSwitch: $killSwitch, fourEyes: $fourEyes, conversations: $conversations, preview: $gateway))->register();
 
 (new RestActions(
     $agents,
     $runs,
     $approvals,
     start: fn () => new StartRun($agents, $runs, new WordPressDispatcher, $killSwitch),
-    decide: fn () => new DecideApproval($runs, $journal, $approvals, new AgentAccount, $settle, fourEyes: $fourEyes),
+    decide: fn () => new DecideApproval($runs, $journal, $approvals, new AgentAccount, $settle, fourEyes: $fourEyes, review: $gateway),
     apply: fn () => new ApplyChangeset($agents, $runs, $journal, $changesets, $gateway, new AgentAccount, $killSwitch, $retention, fourEyes: $fourEyes),
     undo: fn () => new UndoRun($runs, $journal, $changesets, new WpChangeReversal, new AgentAccount),
+    cancel: fn () => new CancelRun($runs, $journal, new AgentAccount),
+    estimate: fn () => new EstimateTask($agents, $router, $prices, $gateway, $runs),
+    settings: fn () => new ChangeSettings($agents, new WpdbSettingsStore($wpdb)),
+    preview: fn () => new PreviewEdit($approvals, $runs, $gateway, $gateway),
 ))->register();
 ```
 
 | Route | Right |
 |---|---|
 | `GET /agents`, `GET /agents/{id}` | `adi_view` |
-| `GET /runs` (`agent`, `status`, `page`, `per_page`), `GET /runs/{id}` | `adi_view` |
+| `GET /status` (`since`): runs by status, pending approvals, spending of the month, stop | `adi_view` |
+| `GET /runs` (`agent`, `status`, `from`, `to`, `object_type`, `object_id`, `page`, `per_page`), `GET /runs/{id}` | `adi_view`; `object_type` and `object_id` need `adi_approve` |
 | `GET /runs/{id}/changes`, `GET /approvals` | `adi_approve` |
+| `GET /runs?awaiting_apply=1`: dry runs whose changes wait | `adi_approve` |
 | `POST /tasks` (`agent`, `inputs`, `dry_run`, `key`) | `adi_run_tasks` |
-| `POST /approvals/{id}/approve`, `POST /approvals/{id}/refuse` (`comment`) | `adi_approve` |
-| `POST /runs/{id}/apply`, `POST /runs/{id}/undo` | `adi_approve` |
+| `GET /tasks/agents`, `POST /tasks/estimate` (`agent`, `inputs`) | `adi_run_tasks` |
+| `POST /approvals/{id}/approve` (`comment`, `arguments`), `POST /approvals/{id}/refuse` (`comment`) | `adi_approve` |
+| `POST /approvals/{id}/preview` (`arguments`) | `adi_approve` |
+| `POST /runs/{id}/apply`, `POST /runs/{id}/undo`, `POST /runs/{id}/cancel` | `adi_approve` |
+| `POST /agents/{id}/settings` (`enabled`, `schedule`, `budget`, `approval`) | `adi_manage_agents`, plus `adi_manage_budgets` for `budget` |
+
+A waiting request comes with who asked, whether the reader may approve it, what the model wrote and the changes the call would make, read without writing.
 
 The users of agents are refused everywhere, whatever their role. Without `adi_approve`, a run shows no inputs and no reason, and its events no arguments, results or reasons.
 
 A task is given in the name of the signed in person, whose rights bound the run. The same task sent twice with the same `key` starts once.
 
-Approving, refusing, applying and undoing are for a person signed in to the site: a request authenticated by an application password, which an assistant may hold, is refused. `applicationPasswordsMayDecide: true` allows it. By default, access tokens of `pollora/oauth-server` do not reach these routes: it holds them to the routes they were issued for (use 0.2.1 or later).
+Approving, refusing, applying, undoing, cancelling and changing settings are for a person signed in to the site: a request authenticated by an application password, which an assistant may hold, is refused. `applicationPasswordsMayDecide: true` allows it. By default, access tokens of `pollora/oauth-server` do not reach these routes: it holds them to the routes they were issued for (use 0.2.1 or later).
 
 ## Watching runs
 
