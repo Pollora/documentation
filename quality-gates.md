@@ -1,6 +1,6 @@
 # Quality Gates
 
-[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.47 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
+[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.60 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
 
 It is a development tool. Install it with `--dev`; nothing of it ships to the sites that run your code. It constrains the code of the framework, the packages and the plugins, never how a Pollora project is written.
 
@@ -49,12 +49,12 @@ CI runs the reusable workflow, pinned to a release tag. `init` writes the call f
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
     permissions:
       contents: read
 ```
 
-The workflow tag and the Composer constraint name the same release: `composer require --dev pollora/harness` writes `^0.1.47` next to a workflow called at `@v0.1.47`. They move together, see [Moving to a new harness version](#moving-to-a-new-harness-version).
+The workflow tag and the Composer constraint name the same release: `composer require --dev pollora/harness` writes `^0.1.60` next to a workflow called at `@v0.1.60`. They move together, see [Moving to a new harness version](#moving-to-a-new-harness-version).
 
 `php-package.yml` runs the quality gates, a test matrix (PHP 8.3 and 8.4, lowest and stable dependencies), a gitleaks scan, the PHP API comparison and, when `.harness.json` lists `framework` under `downstream` (core packages), the **downstream** job that runs the framework's tests against the change.
 
@@ -65,7 +65,7 @@ A template (the skeleton, a theme, a plugin or module template) cannot carry `po
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/template.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/template.yml@v0.1.60
     with:
       mode: enforce   # observe reports and never blocks
       observed: ''    # among secrets, style, security, audit, ratchet
@@ -98,7 +98,7 @@ A repository that is ready for most gates but not all lists the others under `ob
 
 The names are the ones `pollora-qa check` prints: `Code style`, `Static analysis`, `Rector`, `Tests and architecture`, `Dependency policy`, `Dependency analysis`, `Security patterns`, `Dependency audit`, `Public surface`, `Distribution archive`, `Performance budgets`, `Ratchet`, and for a limited mutation run `Mutation testing (changed files)`, `Mutation testing (new files)` or `Mutation testing (changed files, relative)`. Shorten the list as each gate comes clean.
 
-Three steps are always reported and never block, whatever the file says: `Dependency audit (npm)`, `Security patterns (observed)` (SEC-10 to SEC-13) and the whole-repository `Mutation testing` step.
+Two steps are always reported and never block, whatever the file says: `Dependency audit (npm)` and the whole-repository `Mutation testing` step.
 
 **An observed gate can fail under a green `harness / Result`.** That is what observed means: the failure is reported, and `Result` does not read it. In the job summary of the quality job the gate is marked `⚠️ failed (observed)` (a blocking failure is `❌ failed`), and the console ends with "Some gates failed. Reported, not blocking (observe mode, or gates listed as observed)." The same holds for every gate in `observe` mode. A repository that lists gates under `observed` therefore has to read the summary of the pull requests it merges, or the list does not shrink. A template's `observed` input works the same way: the failure of such a job is in its log, and `Result` stays green.
 
@@ -150,7 +150,7 @@ The rules live in the Composer package, not only in the workflow.
 
 | Repository | What CI installs |
 | --- | --- |
-| No `composer.lock`, workflow called at a release tag (`@v0.1.47`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
+| No `composer.lock`, workflow called at a release tag (`@v0.1.60`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
 | `composer.lock` committed | The quality job installs the locked version and warns when it differs from the tag. The jobs that run `composer update` resolve it anew |
 | Workflow called at a branch or a commit, a `dev-` constraint, or a runner that does not give the workflow its tag (GitHub Enterprise Server) | What Composer resolves, with a notice or a warning |
 
@@ -161,11 +161,11 @@ So without a lock, a new rule arrives with the pull request that raises the tag.
 The workflow tag and the Composer constraint name the same release, and they move in the same pull request:
 
 ```bash
-composer require --dev "pollora/harness:^0.1.47" --update-with-dependencies
+composer require --dev "pollora/harness:^0.1.60" --update-with-dependencies
 ```
 
 ```yaml
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
 ```
 
 `init` never overwrites a file, so the `uses:` line is edited by hand. Then:
@@ -178,6 +178,8 @@ composer require --dev "pollora/harness:^0.1.47" --update-with-dependencies
 
 A repository with no lock that stays on an old tag stays on the old CLI too, from `v0.1.40` on: nothing changes for it until it raises the tag.
 
+> **Upgrading from 0.1.47?** SEC-10 to SEC-13 block in `enforce` mode since 0.1.48 (the *Security patterns (observed)* step is gone: *Security patterns* runs them). The secret scan reads the history of the change, not every branch (0.1.49). ARCH-01 reads the Domain code from its tokens and sees Illuminate however Laravel is installed, and a module named like a layer is no longer read as one (0.1.50, 0.1.54). QA-05 reads a class declared in another class's file, reports a check it could not run as a warning, and fails with the error when the tool stops (0.1.51); it is fast again (0.1.52). A recorded `ratchet.msi` fails the *Ratchet* step when the whole run gives no score (0.1.53). Since 0.1.57 the Rector preset skips `ServerVariableToRequestFacadeRector` and `CanonicalHeaderNameRector`; since 0.1.59 it adds the Laravel sets only where Eloquent is installed; since 0.1.60 it skips, outside the `project` profile, the rules that move a model's properties and scopes to Laravel 13 attributes, which applications override. The WordPress integration job downloads the zip of core (0.1.58).
+
 > **Upgrading from 0.1.34?** CONV-09, PERF-01 and PERF-07 block in `enforce` mode since 0.1.35, and `harness / Result` (0.1.40) is the check to require. A mutation score the harness cannot trust is refused instead of read as a result (0.1.35, 0.1.41, 0.1.42). Since 0.1.44 the Rector preset skips `InlineIfToExplicitIfRector`, which would rewrite the `defined('ABSPATH') || exit;` guard of WordPress files; a repository that wants the rule removes the skip in its own `rector.php`. Since 0.1.45 the QA-05 job fails when its tool fails, where it used to stay green: see [The public surface](#the-public-surface).
 
 ### Time limits
@@ -187,7 +189,7 @@ The quality job stops after 30 minutes, and GitHub shows a timed-out job as canc
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
     with:
       quality-timeout-minutes: 90
 ```
@@ -212,7 +214,7 @@ PHP_INI_SCAN_DIR="$HOME/.php-ini" composer qa
 
 `PHP_INI_SCAN_DIR` replaces the directories PHP scans for extra `.ini` files, so an extension that PHP loads from there (a coverage driver, `redis`) is not loaded in that run. List the usual directory first, separated by `:` (`php --ini` prints it), when a gate needs such an extension.
 
-**Semgrep.** The security gates (SEC-01 to SEC-07, CONV-10, and the observed SEC-10 to SEC-13) call a `semgrep` executable found on the `PATH`. Without one they are reported `no tool`, with the command that installs it (`pipx install semgrep`), and the run ends with "Every gate that ran passed, but not every gate ran." Install it with `pipx`, or in a virtual environment whose `bin` directory goes on the `PATH`:
+**Semgrep.** The security gates (SEC-01 to SEC-07, SEC-10 to SEC-13 and CONV-10) call a `semgrep` executable found on the `PATH`. Without one they are reported `no tool`, with the command that installs it (`pipx install semgrep`), and the run ends with "Every gate that ran passed, but not every gate ran." Install it with `pipx`, or in a virtual environment whose `bin` directory goes on the `PATH`:
 
 ```bash
 python3 -m venv ~/.semgrep-venv && ~/.semgrep-venv/bin/pip install semgrep
@@ -223,7 +225,7 @@ The harness does not start Docker itself. CI installs Semgrep with `pipx` at a f
 
 ## The rules
 
-`vendor/bin/pollora-qa rules` prints the catalogue and `pollora-qa rules <ID>` explains one rule. A rule is **enforced** (fails the gate), **observed** (reported only, never blocks) or **planned** (not checked by this version yet). The catalogue counts 35 enforced, 8 observed and 1 planned rules. The gates are G0 (local and agent hooks), G1 (fast pull request checks), G2 (full pull request checks, blocks the merge), G3 (nightly) and G4 (release).
+`vendor/bin/pollora-qa rules` prints the catalogue and `pollora-qa rules <ID>` explains one rule. A rule is **enforced** (fails the gate), **observed** (reported only, never blocks) or **planned** (not checked by this version yet). The catalogue counts 39 enforced, 4 observed and 1 planned rules. The gates are G0 (local and agent hooks), G1 (fast pull request checks), G2 (full pull request checks, blocks the merge), G3 (nightly) and G4 (release).
 
 ### Architecture (ARCH)
 
@@ -269,10 +271,10 @@ The harness does not start Docker itself. CI installs Semgrep with `pipx` at a f
 | SEC-07 | An `admin_post_*` / `wp_ajax_*` closure calls `current_user_can()`; a menu page never uses the `read` capability | Semgrep (closures and menu pages only) | enforced |
 | SEC-08 | No secret in the repository | gitleaks | enforced |
 | SEC-09 | No dependency with a known vulnerability | `composer audit` (blocks), `npm audit` (reported) | enforced |
-| SEC-10 | A redirect target never comes from the request unchecked | Semgrep (taint) | **observed** |
-| SEC-11 | An outgoing HTTP request never targets a URL taken from the request | Semgrep (taint) | **observed** |
-| SEC-12 | A file path, an include or a stream never comes from the request unchecked | Semgrep (taint) | **observed** |
-| SEC-13 | What a request sent is escaped where it is printed | Semgrep (taint) | **observed** |
+| SEC-10 | A redirect target never comes from the request unchecked | Semgrep (taint) | enforced |
+| SEC-11 | An outgoing HTTP request never targets a URL taken from the request | Semgrep (taint) | enforced |
+| SEC-12 | A file path, an include or a stream never comes from the request unchecked | Semgrep (taint) | enforced |
+| SEC-13 | What a request sent is escaped where it is printed | Semgrep (taint) | enforced |
 
 ### Performance (PERF)
 
@@ -308,7 +310,7 @@ An observed rule reports and never blocks. `tests/Arch.php` registers CONV-02, C
 
 CONV-09, enforced, is read the same way: a facade's only method is `getFacadeAccessor()`, which returns `Service::class` or a binding name, and a `Service::class` of the repository must be an interface.
 
-SEC-10 to SEC-13 follow a request value inside one function, not across functions or files. They accept the usual guards, such as `wp_safe_redirect()`, `wp_safe_remote_get()`, `basename()` or `esc_html()`.
+SEC-10 to SEC-13, enforced since 0.1.48, follow a request value inside one function, not across functions or files. A deliberate exception is a `// nosemgrep -- reason` on the line. They accept the usual guards, such as `wp_safe_redirect()`, `wp_safe_remote_get()`, `basename()` or `esc_html()`.
 
 A file that does not parse is listed, never skipped silently. CONV-11 has no test of its own: the *Ratchet* step counts the declarations that carry a native type (every return, parameter and property; `mixed` is a type; constructors, closures and arrow functions are out) and prints the percentage, the share of returns, parameters and properties, and the five files that hold most of the gap. The parameters of a method that overrides an untyped WordPress method (`Walker*`, `WP_Widget`) are left out and reported, since a child cannot narrow them. A repository that recorded `type_coverage` in its `ratchet` can no longer lower it: that floor is what CONV-11 will enforce, and `ratchet --update` records it. The count reads the `psr-4`, `psr-0`, `classmap` and `files` entries of `autoload` plus `src` and `app`, minus `vendor`, `node_modules`, `tests` and Blade; it needs neither Pest's type-coverage plugin nor an autoloader.
 
@@ -504,6 +506,22 @@ vendor/bin/pollora-qa check --mutation-canary
 
 An accepted suite does not prove that every counted mutant is legitimate. Once a repository is fixed, its real score may be well below the one recorded in `ratchet.msi`: that floor was resting on mutants nothing tested, and only a maintainer can lower it, by hand.
 
+### A cache of the base scores (`mutation.baseline`)
+
+Measuring each changed file twice is slow on a large repository. A cache of the scores of the base branch lets a pull request measure each file on the change only:
+
+```json
+"mutation": { "scope": "changed-relative", "baseline": { "branch": "develop", "max_age_days": 7, "minutes": 300 } }
+```
+
+`branch` is required; the two others are optional. A scheduled job calls the reusable workflow `mutation-baseline.yml` (with `contents: write`). It runs `pollora-qa mutation-baseline`, which measures the source files of `branch` one at a time within the budget and pushes the scores to the branch `harness/mutation-baseline` (a new commit each time, never forced). The *Quality gates* job fetches that branch on a pull request, from the repository and never from the pull request, and passes it to `check --mutation-baseline=FILE`.
+
+- A cached score counts as the base's only when the cache measured the very blob the file has on the base (`[base from the cache]`).
+- A file the cache does not list reached the branch after it: it is new, held to `min`.
+- A file the cache lists without a usable score (edited since, not reached yet, unmeasurable) has its base measured as before, and the line says why.
+- No cache, or an unreadable one: every base is measured. A cache older than `max_age_days` is reported and still used; it never fails the gate by itself.
+- A cached score was measured with the tests of the cache's commit, not those of the base.
+
 ### On pull requests
 
 On a `pull_request` event, a repository that recorded `ratchet.msi` and sets no `mutation.scope` mutates only the changed files, at `mutation.min` or 50 %. Every other event mutates the whole repository, so the `msi` ratchet is measured on the main branch: a drop of the whole score shows there, not on the pull request. To keep the full run on pull requests:
@@ -511,7 +529,7 @@ On a `pull_request` event, a repository that recorded `ratchet.msi` and sets no 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
     with:
       mutation-on-pull-request: all   # changed (default) or all
 ```
@@ -526,8 +544,9 @@ The last four values are the defaults. `min` has no default: set it, because new
 
 - A file fails when its score drops by more than `tolerance` points **and** more mutants survive.
 - A file with fewer than `min_mutants` mutants is listed as too small to judge.
-- A change that touches more than `max_files` source files fails before anything runs.
-- Each file takes two passes. When the next one would exceed `max_minutes`, it is not started and the gate fails.
+- The cost is counted in Pest passes before anything runs: two for a file whose base must be measured, one for a file the change adds or whose base comes from the cache (below). A change that needs more than `2 × max_files` passes fails before anything runs. `max_files` keeps its meaning, the files measured on both sides.
+- When the next pass would exceed `max_minutes`, it is not started and the gate fails.
+- A run by hand can lift both limits for that run: `vendor/bin/pollora-qa check --mutation --mutation-scope=changed-relative --mutation-base=REF --mutation-max-files=N --mutation-max-minutes=M` (whole numbers, at least 1). The options exist on the command line only: the shipped workflows never pass them, so a pull request cannot lift its own cap. On a branch checkout, give the target branch as `--mutation-base`.
 - It does not see a change that only edits tests, nor a drop in a file the change does not touch. Files that git ignores are absent from the base.
 - In CI it runs on pull requests only, and not on a release pull request (`develop` into the default branch, from the same repository). On other events, a repository with `ratchet.msi` mutates everything instead; one without it mutates nothing.
 
@@ -562,7 +581,7 @@ Tests that double WordPress are fast but cannot show what only a real one does: 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.47
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
     with:
       wordpress-integration: tests/Integration    # the suite; empty (default) = off
       wordpress-version: latest                   # latest (default), nightly, 6.9, 6.9.1
@@ -612,7 +631,7 @@ This is a pattern, not a rule: nothing checks that a port has such a suite. It i
 
 A rule is born observed. Moving it to enforced turns red every repository that still breaks it, so the move is prepared first:
 
-1. **Measure.** `vendor/bin/pollora-qa promote-report` (`--json` for a machine; paths or `--root=<dir>` give one matrix for several repositories) prints, for each observed rule, what would block in the current repository: `would block (N problems)` with the first five, `clean`, `not applicable` (nothing to read: not a pass) or `no probe` (an observed rule it cannot measure is listed, never left out). It reads files and the recorded ratchet, runs no tool and writes nothing; for the current repository it always exits 0. CONV-02, CONV-08 and CONV-12 run the same reading as their tests and CONV-11 compares the type count with the recorded `type_coverage`. SEC-10 to SEC-13 have `no probe`: read them in the output of `check`.
+1. **Measure.** `vendor/bin/pollora-qa promote-report` (`--json` for a machine; paths or `--root=<dir>` give one matrix for several repositories) prints, for each observed rule, what would block in the current repository: `would block (N problems)` with the first five, `clean`, `not applicable` (nothing to read: not a pass) or `no probe` (an observed rule it cannot measure is listed, never left out). It reads files and the recorded ratchet, runs no tool and writes nothing; for the current repository it always exits 0. CONV-02, CONV-08 and CONV-12 run the same reading as their tests and CONV-11 compares the type count with the recorded `type_coverage`.
 2. **Declare the motivated exemptions** in `allow_rules`, with their reason (see above).
 3. **Record the floors.** `ratchet --update` writes `type_coverage` and `exempted_rules`. From then on a drop fails QA-01 in `enforce` mode and only warns in `observe`.
 4. **Promote** by changing the rule's status in the harness catalogue, then release a new version. Each repository moves to it by raising its tag; see [Which harness version runs](#which-harness-version-runs) for the cases where Composer brings the new version earlier.
@@ -650,7 +669,7 @@ The workflow turns the label into `--allow=additions` (`api-change`) or `--allow
 
 - **The release.** It starts from the last release tag the branch contains. Where a release is the merge of `develop` into `main` and the tag sits on that merge, `develop` does not contain the tag: the job then takes a later release made by merging the branch, provided it contains the former. Since 0.1.46 this keeps a Gitflow repository from being compared with a release several versions old. With no release tag, the job passes with a notice.
 - **A tool that fails fails the job.** Since 0.1.45 the step no longer reads the status of a tool that stopped on its own error as a success. A repository where it failed silently turns red: advisory in `observe` mode, blocking in `enforce` mode, unless the pull request carries the `breaking` label.
-- **What it can read.** The tool installs each side without development dependencies and reflects a class only if a Composer package autoloads it. Since 0.1.47 both sides require the packages that `composer.json` lists both in `suggest` and in `require-dev`, those named in `extra.pollora-qa.api-check-require`, and the WordPress stubs where the repository requires `szepeviktor/phpstan-wordpress` or `php-stubs/wordpress-stubs`. These changes exist in commits made for the check only; `composer.json` is not touched. A package that declares an optional parent class and must not be installed for the tests is named for this job only:
+- **What it can read.** The tool installs each side without development dependencies and reflects a class only if a Composer package autoloads it. Since 0.1.60 both sides require the packages that `composer.json` lists both in `suggest` and in `require-dev`, those named in `extra.pollora-qa.api-check-require`, and the WordPress stubs where the repository requires `szepeviktor/phpstan-wordpress` or `php-stubs/wordpress-stubs`. These changes exist in commits made for the check only; `composer.json` is not touched. A package that declares an optional parent class and must not be installed for the tests is named for this job only:
 
 ```json
 "extra": { "pollora-qa": { "api-check-require": { "wp-cli/cron-command": "^2.3" } } }

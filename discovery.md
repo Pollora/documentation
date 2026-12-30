@@ -506,6 +506,8 @@ $locations = $engine->getLocations();
 
 ### What is cached
 
+A scan lists the classes of a location sorted by name, not in the order the file system returns them (`pollora/discovery` 0.3.2). The order in which providers, hooks or post types are registered, and the order `pollora status` prints them, is therefore the same on every machine and after every cache clear. Code must not depend on that order; it just stays stable.
+
 Discovery scans each location once per process and keeps the result in memory. Outside debug mode, scans are also stored in Laravel's cache, through Spatie's `LaravelDiscoverCacheDriver` under the `pollora` prefix, one entry per location. In debug mode (`APP_DEBUG=true`) the persistent cache is off and every request scans the disk; a location whose scan takes more than 250 ms is logged, as it usually holds `node_modules`, `vendor` or a build output.
 
 To use another store, or another Spatie driver, set `structure-discoverer.cache` in `config/structure-discoverer.php`:
