@@ -56,7 +56,7 @@ This repository is the source of the documentation of **Pollora, the Laravel fra
 - [Object Cache](object-cache.md) — `pollora/object-cache`, shipped with the framework: a persistent Redis object cache for WordPress (also usable on a classic WordPress or Bedrock site), the `wordpress` Laravel cache driver and `pollora:object-cache:*` commands
 - [Login Security (Portcullis)](login-security.md) — `pollora/portcullis`: hidden login, brute-force protection, two-factor authentication and passkeys
 - [Security (Hornet)](security.md) — `pollora/hornet`: audit, scan, hardening and alerts, from the dashboard and the command line
-- [WordPress Cleanup (Comb)](comb.md) — `pollora/comb`: turn off what a site does not use (random content, head links, emoji, self-pings; feeds, embeds, pings, comments on demand) and trim what WordPress prints
+- [Comb: Cleanup and Admin Experience](comb.md) — `pollora/comb`: tidy WordPress and its administration, turning off what a site does not use and trimming what every page prints, and making the admin lighter and easier to use (menu, notices, lists, dashboard, colour scheme)
 
 ## Frontend & Theming
 

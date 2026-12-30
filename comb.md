@@ -1,6 +1,8 @@
-# WordPress Cleanup (Comb)
+# Comb: Cleanup and Admin Experience
 
-[`pollora/comb`](https://github.com/Pollora/comb) cleans WordPress up: it turns off the features a site does not use and trims what WordPress prints in every page. It runs on Pollora, on a classic WordPress and on Bedrock, with nothing to activate: requiring the package is enough.
+[`pollora/comb`](https://github.com/Pollora/comb) tidies WordPress up and makes its administration easier to use: it turns off the features a site does not use, trims what every page prints, and gives the administration a lighter menu, calmer screens and the Pollora look. It runs on Pollora, on a classic WordPress and on Bedrock, with nothing to activate: requiring the package is enough.
+
+Comb is about two things only: what WordPress does or prints without being asked (the cleanup), and how its administration looks and works (the experience). What gives the WordPress version away, the security headers and the login belong to [Hornet](security.md) and [Portcullis](login-security.md).
 
 ## Install
 
