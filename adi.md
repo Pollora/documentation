@@ -207,6 +207,41 @@ What cannot be put back is listed in `unrestored`, with the reason, and the rest
 
 An undo that stops part way, on a refusal or a dead process, is asked again and carries on. Undoing also discards what the run proposed and nobody applied. WordPress hooks fire on restore as on any write, so what they did the first time, such as sending a message, is not taken back.
 
+## REST API
+
+`adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
+
+```php
+$fourEyes = false; // give the same answer to both use cases below
+
+(new RestApi($agents, $runs, $journal, $approvals, $changesets))->register();
+
+(new RestActions(
+    $agents,
+    $runs,
+    $approvals,
+    start: fn () => new StartRun($agents, $runs, new WordPressDispatcher, $killSwitch),
+    decide: fn () => new DecideApproval($runs, $journal, $approvals, new AgentAccount, $settle, fourEyes: $fourEyes),
+    apply: fn () => new ApplyChangeset($agents, $runs, $journal, $changesets, $gateway, new AgentAccount, $killSwitch, $retention, fourEyes: $fourEyes),
+    undo: fn () => new UndoRun($runs, $journal, $changesets, new WpChangeReversal, new AgentAccount),
+))->register();
+```
+
+| Route | Right |
+|---|---|
+| `GET /agents`, `GET /agents/{id}` | `adi_view` |
+| `GET /runs` (`agent`, `status`, `page`, `per_page`), `GET /runs/{id}` | `adi_view` |
+| `GET /runs/{id}/changes`, `GET /approvals` | `adi_approve` |
+| `POST /tasks` (`agent`, `inputs`, `dry_run`, `key`) | `adi_run_tasks` |
+| `POST /approvals/{id}/approve`, `POST /approvals/{id}/refuse` (`comment`) | `adi_approve` |
+| `POST /runs/{id}/apply`, `POST /runs/{id}/undo` | `adi_approve` |
+
+The users of agents are refused everywhere, whatever their role. Without `adi_approve`, a run shows no inputs and no reason, and its events no arguments, results or reasons.
+
+A task is given in the name of the signed in person, whose rights bound the run. The same task sent twice with the same `key` starts once.
+
+Approving, refusing, applying and undoing are for a person signed in to the site: a request authenticated by an application password, which an assistant may hold, is refused. `applicationPasswordsMayDecide: true` allows it. By default, access tokens of `pollora/oauth-server` do not reach these routes: it holds them to the routes they were issued for (use 0.2.1 or later).
+
 ## Watching runs
 
 With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`, `changeset_applied`, `changeset_undone`.
