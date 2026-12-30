@@ -153,7 +153,7 @@ public function createdId(mixed $result): ?string; // what a creation made
 public function restore(string $type, string $id, ?array $before): true|WP_Error; // needed to undo
 ```
 
-**A write ability without them cannot be undone, and always waits for a person.** So does one without `restore`, or whose `restorable()` says no: its changes are recorded as final. The write abilities of `pollora/content-abilities` 0.2 have all four; removing a term, a file or a menu item, and deleting a post for good, stay final. Those of WordPress itself have none. With `pollora/abilities` 1.3, a `Preview` given to `Ability::create()` provides these methods. Its changeset only says that it was called, and with what. Undoing a run is not there yet.
+**A write ability without them cannot be undone, and always waits for a person.** So does one without `restore`, or whose `restorable()` says no: its changes are recorded as final. The write abilities of `pollora/content-abilities` 0.2 have all four; removing a term, a file or a menu item, and deleting a post for good, stay final. Those of WordPress itself have none. With `pollora/abilities` 1.3, a `Preview` given to `Ability::create()` provides these methods. Its changeset only says that it was called, and with what. A finished run can be [undone](#undoing-a-run).
 
 ## Dry runs
 
@@ -188,9 +188,28 @@ Every call is checked before the first one is made: each must still change the s
 
 A call that fails while applying stops the ones after it. What was already written stays, and the result says how many calls were made. Each pending change is made once, whatever the number of requests.
 
+## Undoing a run
+
+```php
+use Pollora\Adi\Application\UndoRun;
+use Pollora\Adi\Infrastructure\WordPress\WpChangeReversal;
+
+$undo = new UndoRun($runs, $journal, $changesets, new WpChangeReversal, new AgentAccount);
+
+$reversal = $undo->undo($runId, get_current_user_id()); // restored, unrestored, conflicts
+```
+
+It needs a person with `adi_approve` and a run that is over. Changes are put back newest first, through their abilities, as the user of the agent. The HTML filters are off while it writes, so what goes back is what the site held. The kill switch and the removal of an agent do not stop an undo.
+
+Nothing is written over someone else's work. Each object is read first: when a field the run touched no longer holds what the run left there, the whole undo is refused and `conflicts` lists every such change. Only those fields are compared.
+
+What cannot be put back is listed in `unrestored`, with the reason, and the rest is restored: a permanent deletion, a write whose ability could not tell what it changed, an object removed since, values erased by the retention, or a restore the ability refuses, such as removing a term or a menu that is used elsewhere by now. A post the run created goes to the bin.
+
+An undo that stops part way, on a refusal or a dead process, is asked again and carries on. Undoing also discards what the run proposed and nobody applied. WordPress hooks fire on restore as on any write, so what they did the first time, such as sending a message, is not taken back.
+
 ## Watching runs
 
-With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`, `changeset_applied`.
+With `HookObserver`, each fact of a run is an action that receives a `RunEvent`: `pollora/adi/status_changed`, `model_called`, `tool_started`, `tool_called`, `approval_requested`, `approval_decided`, `changeset_applied`, `changeset_undone`.
 
 ## Retention and personal data
 
