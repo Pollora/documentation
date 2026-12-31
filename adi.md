@@ -350,6 +350,51 @@ $router = new SettingsModelRouter($settings); // instead of ConfiguredModelRoute
 
 Give `$settings->retention()` to `RedactedRunJournal`, `RestApi` and `ApplyChangeset`.
 
+## Figures and suggestions
+
+`GET /adi/v1/insights` (`adi_view`) gives, for each agent and model over 90 days: runs, calls and failed calls, approvals decided and approved as asked, average cost and time at work. Dry runs are left out, and only the 2,000 newest runs of the site are read.
+
+From 20 cases, adi suggests trying a smaller or a larger tier, or names a model that often fails. It only reads: nothing changes what an agent uses.
+
+```php
+(new RestInsights(Adi::agents(), fn () => new ModelInsights(new WpdbRunFacts($wpdb)), $settings->tiers(...)))->register();
+```
+
+## Evaluations
+
+Declare reference cases for an agent, then compare models on them:
+
+```php
+Adi::evaluation('alt-writer')
+    ->case('a photo', ['attachment' => 12], [
+        Expectation::length(20, 125),
+        Expectation::contains('garden'),
+        Expectation::proposes('core/update-media'),
+        Expectation::that('does not start with "image of"', fn (Outcome $o) => ! str_starts_with(strtolower($o->answer), 'image of')),
+        Expectation::judged('Describes what a blind reader needs, without guessing names.'),
+    ]);
+```
+
+```bash
+wp adi eval alt-writer --models=anthropic/claude-haiku-4-5,anthropic/claude-sonnet-4-6 --max-cost=1 --min-score=80 --user=editor
+```
+
+The command gives the score, the examples passed, the cost and the time of each model. With `--min-score`, it exits with an error when a model scores under it or did not run every case, for use in CI.
+
+- Each case is a dry run: it reads the site, writes nothing, and its proposals are discarded once checked. `proposes()` only sees abilities that can be simulated.
+- Calls are real and count in the budgets. `--max-cost` (1 by default) stops further cases.
+- A judged expectation is scored by the expert tier, which may only use the providers allowed for the sensitivity of the agent.
+- Reports keep figures only. `GET /adi/v1/evaluations` (`adi_view`) returns the last one of each model. Human judgement is the approval rate of `/adi/v1/insights`.
+
+Wire the command and the route:
+
+```php
+(new EvalCommand(Adi::agents(), Adi::evaluations(), $evaluation, $router))->register();
+(new RestEvaluations(Adi::agents(), Adi::evaluations(), fn () => new WpdbEvaluationStore($wpdb)))->register();
+```
+
+`$evaluation` builds `EvaluateAgent` with a `StartRun` given `new NoDispatch`, and an `ExecuteRun` whose router is `ConfiguredModelRouter::only($model, $providers)` for a named model.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
