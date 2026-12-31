@@ -338,6 +338,18 @@ $locations = $discoveryManager->getLocations();
 $discoveryManager->clearCache();
 ```
 
+### The cache manager contract
+
+Between the engine and the disk sits a cache manager. Since `pollora/discovery` 0.4.0 its contract is `Pollora\Discovery\Domain\Contracts\DiscoveryCacheManagerInterface` (`getStructuresForLocation()`, `scans()`, `clearCache()`, `classesMissingFromCache()`, `isCacheEnabled()`, `getCacheDriver()` and `getStaticCacheSize()`), and `DiscoveryEngine` takes and returns that interface. `DiscoveryCacheManager` is the implementation and is `final`.
+
+This is a breaking change for code that relied on the class itself:
+
+- A class that extends `DiscoveryCacheManager` no longer loads. Implement `DiscoveryCacheManagerInterface` instead, or wrap the manager and delegate to it.
+- A test that mocks `DiscoveryCacheManager` fails, because Mockery cannot double a `final` class. Double `DiscoveryCacheManagerInterface`.
+- Code that type-hints the concrete class for what `DiscoveryEngine::getCacheManager()` returns must type-hint the interface.
+
+An application that only calls `clearCache()` on the discovery manager, or builds the engine as shown in [Outside Laravel](#outside-laravel), is not affected.
+
 ## Creating Custom Discovery Classes
 
 > **Extension author API:** The `Pollora\Discovery\Domain\Contracts\*` and `Pollora\Discovery\Domain\Services\*` namespaces are the **stable public contracts** for building custom discoveries. These types are intentionally exposed to extension authors and will follow semantic versioning guarantees.
