@@ -283,7 +283,7 @@ Budgets apply per site and per agent. There is no budget per mission or per step
 |---|---|
 | `GET /adi/v1/missions`, `GET /adi/v1/missions/{id}/diagram` (Mermaid) | `adi_view` |
 | `POST /adi/v1/missions/{id}/start` (`dry_run`) | `adi_run_tasks` |
-| `GET /adi/v1/mission-runs`, `GET /adi/v1/mission-runs/{uuid}` | `adi_view`; answers, reasons and why an action failed need `adi_approve`. Each step lists the `failures` of its run |
+| `GET /adi/v1/mission-runs`, `GET /adi/v1/mission-runs/{uuid}` | `adi_view`; answers, reasons and why an action failed need `adi_approve`. Each step lists the `failures` of its run, and the list counts the `failed_actions` of each mission |
 | `POST /adi/v1/mission-runs/{uuid}/checkpoints/{step}/approve` and `/refuse`, `/cancel`, `/undo` | `adi_approve`, a signed-in person |
 
 ## Admin settings
