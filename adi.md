@@ -211,6 +211,81 @@ An undo that stops part way, on a refusal or a dead process, is asked again and 
 
 A person who approves may put other arguments in place of those asked: `$decide->approve($approvalId, $userId, arguments: [...])`, or `arguments` on the approve route. They are checked against the ability, against the agent's rights and against the person's own permission, and count as that person's approval. What the agent asked is kept unchanged beside them, the call runs with the new ones, and the model is told what ran. `POST /approvals/{id}/preview` shows what they would change.
 
+## Missions
+
+A mission carries several agents' tasks in an order you declare. Each step is an ordinary run: same rights as whoever started the mission, same budgets, approvals and journal.
+
+```php
+use Pollora\Adi\Adi;
+
+Adi::mission('weekly-news')
+    ->label('Weekly news')
+    ->step('research', 'researcher')
+    ->step('write', 'writer', after: ['research'], task: fn (array $results) => ['notes' => $results['research']])
+    ->checkpoint('review', 'Publish this draft?', after: ['write'])
+    ->step('publish', 'publisher', after: ['review']);
+```
+
+Or as a class, found by `MissionDiscovery`. The method names give the step ids, and the order of the methods is the order of the steps:
+
+```php
+use Pollora\Adi\Attributes\Checkpoint;
+use Pollora\Adi\Attributes\Mission;
+use Pollora\Adi\Attributes\Step;
+
+#[Mission('weekly-news', label: 'Weekly news')]
+final class WeeklyNews
+{
+    #[Step('researcher')]
+    public function research(): array
+    {
+        return ['topic' => 'news'];
+    }
+
+    #[Step('writer', after: ['research'])]
+    public function write(array $results): array
+    {
+        return ['notes' => $results['research']];
+    }
+
+    #[Checkpoint('Publish this draft?', after: ['write'])]
+    public function review(): void {}
+}
+```
+
+- A step waits for the steps in `after`, declared before it. Steps that do not wait for each other run side by side.
+- A step's method is given what all the steps before it answered, by id. Without a method, a step is given the answers of the agents it waits for, looking past checkpoints.
+- Throw `InvalidStepResultException` to stop the mission. Its message is shown: put no content in it.
+- An answer over 20,000 bytes is not handed on: the mission fails.
+- A checkpoint waits for a person who may approve. With four eyes, whoever started the mission cannot approve it.
+- A failed run, a refused checkpoint or a stopped agent ends the mission, and its open runs are cancelled.
+- A mission declared wrong is left out, and `Adi::missions()->problems()` says why.
+- In a dry run, checkpoints pass by themselves, since nothing is written.
+- Undoing a mission undoes its runs from the one that ended last, and stops at the first that cannot be undone whole.
+
+A waiting mission holds no PHP process. The pauses are kept by the workflow engine of [Neuron](https://github.com/neuron-core/neuron-ai) in the database, signed with a key of the site.
+
+### Wiring missions
+
+```php
+(new MissionSchema($wpdb))->install();
+
+$waker = new WordPressMissionWaker;
+(new MissionScheduler($workflow, $advance, $store, $waker, $retention))->register();
+(new RestMissions(Adi::missions(), $store(), $runs, $start, $decide, $undo, redacted: $redacted))->register();
+```
+
+`$workflow`, `$advance`, `$store`, `$start`, `$decide` and `$undo` are closures returning `MissionWorkflow`, `AdvanceMission`, `MissionStore`, `StartMission`, `DecideMission` and `UndoMission`. A mission moves as soon as a run ends when the journal is wrapped in `ObservedRunJournal` with a `HookObserver`; otherwise at each sweep. AdiTrainer does all of this.
+
+Budgets apply per site and per agent. There is no budget per mission or per step yet.
+
+| Route | Right |
+|---|---|
+| `GET /adi/v1/missions`, `GET /adi/v1/missions/{id}/diagram` (Mermaid) | `adi_view` |
+| `POST /adi/v1/missions/{id}/start` (`dry_run`) | `adi_run_tasks` |
+| `GET /adi/v1/mission-runs`, `GET /adi/v1/mission-runs/{uuid}` | `adi_view`; answers and reasons need `adi_approve` |
+| `POST /adi/v1/mission-runs/{uuid}/checkpoints/{step}/approve` and `/refuse`, `/cancel`, `/undo` | `adi_approve`, a signed-in person |
+
 ## Admin settings
 
 An agent declared with `adminEditable(...)`, or `#[AdminEditable]`, lets the admin switch it off (`Enabled`), replace its schedules (`Schedule`), its caps (`Budget`) or how much it asks for approval (`Approval`). Everything else stays as the code says, and so does a field the code locks again. Destructive, unknown, publishing and irreversible calls, and those named for approval, wait for a person whatever the setting.
