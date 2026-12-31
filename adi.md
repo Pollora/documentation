@@ -395,6 +395,20 @@ Wire the command and the route:
 
 `$evaluation` builds `EvaluateAgent` with a `StartRun` given `new NoDispatch`, and an `ExecuteRun` whose router is `ConfiguredModelRouter::only($model, $providers)` for a named model.
 
+## Usage report
+
+`GET /adi/v1/usage?from=2026-01&to=2026-03` gives, by month, what each agent did inside each mission or outside any: runs, completed, failed or timed out, finished, approvals decided and approved as proposed, cost, and time saved. It needs `adi_view`, and works with an application password, so that another tool can read it. `format=csv` returns the same rows as a file. One request covers up to 12 months, and this month when none is named.
+
+Months are those of the site, and a run belongs to the month it was started in. Dry runs and evaluations are billed but are not work done: their cost is kept apart and they count nowhere else.
+
+Time saved is your estimate of what one job takes a person, multiplied by the jobs completed. It stays empty until you declare it:
+
+```php
+Adi::agent('alt-writer')->timeSaved(5); // or #[EstimatedTimeSaved(minutes: 5)] on the class
+```
+
+AdiTrainer shows the same figures on its **Usage** screen.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
