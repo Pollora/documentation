@@ -11,6 +11,25 @@ The WordPress logging module intercepts and logs various WordPress error types:
 
 All errors are logged to a dedicated `wordpress` log channel while preventing PHP errors from being displayed to users.
 
+## Warnings from WordPress and plugins
+
+Laravel turns a PHP warning into an exception. WordPress and its plugins are written to carry on after one, so Pollora handles their warnings the way WordPress does: it logs them and the page goes on.
+
+| Raised from | Warnings and notices | Other errors and exceptions |
+|---|---|---|
+| WordPress core, plugins, must-use plugins | Logged, nothing printed | Unchanged |
+| Your application, themes, `vendor/` | Exception, as in any Laravel application | Unchanged |
+
+The rule is the same with debug on and off, and needs no configuration. The entries go to the `wordpress` channel (`storage/logs/wordpress.log` by default), with the file and line. Each distinct message is logged once per place and request.
+
+With debug on, these warnings no longer open the Laravel error page: read the log.
+
+Keep in mind:
+
+- The rule follows the file that raised the error. A plugin of your own in the plugins directory is treated as any other plugin; a theme in `themes/` stays strict.
+- A plugin symlinked into the plugins directory from somewhere else stays strict, because PHP reports its real path.
+- When your code calls a WordPress function wrongly and WordPress raises the warning itself, it comes from a core file and is logged.
+
 ## Architecture
 
 The logging system follows a strict DDD architecture with clear separation of concerns:
