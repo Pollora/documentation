@@ -125,6 +125,8 @@ An ability that returns what third parties wrote (comments, orders, form entries
 
 What a model writes, answer or arguments, loses the external links it was not given, which become `#link-removed`. A link stays when it goes to the site, to a domain allowed in the settings, or when the run read it, character for character.
 
+Model calls are also capped per minute, 30 for an agent and 60 for the site with `WpdbCallRate` (table: `RateSchema`), given to `ExecuteRun` as `rate`. A run waits for the next minute, and ends if that would pass its time limit.
+
 ## Approvals
 
 A destructive call, a call whose effect is not declared, a write that cannot be undone (see [Changesets](#changesets)), a call that publishes and, with `requiresApproval()`, any write, wait for a person.
