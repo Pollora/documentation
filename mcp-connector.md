@@ -76,6 +76,13 @@ The second argument picks the groups: `content`, `taxonomy`, `media`, `navigatio
 | `pollora/content_abilities/writable_options` | The site options an agent may write (title and tagline by default) |
 | `pollora/content_abilities/field_sources` | The custom field sources described to the agent |
 
+### Preview, undo and content written by others
+
+Since content-abilities 0.2, which MCP Connector 3.3 ships:
+
+- Every writing ability can say what a call would change, without writing, and put it back. This is a PHP interface (`preview()` and `restore()` on the registered ability) used by [pollora/adi](https://github.com/Pollora/adi). It adds no MCP tool and no REST route, and it checks no right: the caller checks the permission of the ability first. Removing for good cannot be undone (a term, a media file, a menu item, a post deleted with `force`).
+- The abilities that can return text written by others than the site's trusted editors declare `meta.untrusted`, so that a caller can ask a person before the writes that follow.
+
 A plugin that bundles the package requires its bootstrap files itself, so that the newest copy on the site serves every plugin whatever the loading order:
 
 ```php
@@ -124,6 +131,7 @@ A plugin that already ran its own server passes the option, cron and filter name
 - Spending a refresh token twice revokes the whole family.
 - Deleting a user revokes their tokens.
 - Registration is rate limited per address and capped; an administrator can close it.
+- From `pollora/oauth-server` 0.3.1 (MCP Connector 3.3): a redirect URI with a space, a control character, a backslash, a direction mark or user information is refused; the consent screen says that a self-registered client is unverified and where access goes; an authorization code presented twice revokes what it granted; 30 wrong client secrets from one address for one client are answered 429 for ten minutes; one address keeps at most ten registrations that never connected, the next one replacing its oldest. Behind a reverse proxy, every visitor may share that address.
 - A client running on your computer cannot prove its identity, and the consent screen says so.
 - An access token is honoured by REST requests only, so it opens neither `admin-ajax.php` nor the consent screen. This needs `pollora/oauth-server` 0.2.1 or MCP Connector 3.1.1: update from any earlier version, then revoke under **Applications** any write access you do not recognise.
 
