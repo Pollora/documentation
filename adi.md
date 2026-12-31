@@ -104,6 +104,27 @@ A trigger only queues the run: no model is called in the request that triggers.
 
 > **A public action can be fired by anyone.** An agent bound to a new comment can be started by any visitor, and acts with its own rights. Give it a monthly budget, and only abilities this can safely reach.
 
+## Budget caps
+
+`#[Budget]`'s `onExceed` says what happens when a cap is reached:
+
+| `OnExceed` | What the run does |
+|---|---|
+| `Stop` (default) | It ends, over budget |
+| `Downgrade` | It carries on with a model of a lower tier the data may still go to, and ends when none fits |
+| `Alert` | It goes past the caps of the agent and of the run; those of the site and of outside assistants still stop it |
+| `Ask` | Not available yet: it stops |
+
+The first debit of a month that takes the site, an agent or the work of outside assistants to the alert threshold (80 % by default) fires `adi/budget/alert` once, with the scope (`site`, `agent` or `delegated`), the agent id or `null`, what is spent and the cap. AdiTrainer e-mails the site administrator.
+
+## Security
+
+A write is refused when saving it would also strip HTML from a field the call leaves alone, which happens when the agent user, or who asked for the run, may not save unfiltered HTML.
+
+An ability that returns what third parties wrote (comments, orders, form entries) declares `'untrusted' => true` in its `meta`. Its results reach the model named as data, and once a run has read such content, every write it asks for waits for a person.
+
+What a model writes, answer or arguments, loses the external links it was not given, which become `#link-removed`. A link stays when it goes to the site, to a domain allowed in the settings, or when the run read it, character for character.
+
 ## Approvals
 
 A destructive call, a call whose effect is not declared, a write that cannot be undone (see [Changesets](#changesets)), a call that publishes and, with `requiresApproval()`, any write, wait for a person.
@@ -514,6 +535,15 @@ use Pollora\Adi\Application\StopAgents;
 $stop = new StopAgents($agents, $runs, $journal, $killSwitch);
 $stop->stop('seo-writer'); // or $stop->stop() for every agent
 $stop->resume('seo-writer');
+```
+
+## Bundling it in a plugin
+
+A plugin that ships `pollora/adi` requires its `bootstrap.php`, so that the newest copy of the site serves every class, and reads no class of `Pollora\Adi` before `plugins_loaded`:
+
+```php
+require_once __DIR__.'/vendor/autoload.php';
+require_once __DIR__.'/vendor/pollora/adi/bootstrap.php';
 ```
 
 ## Testing
