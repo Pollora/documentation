@@ -1,6 +1,6 @@
 # Quality Gates
 
-[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.60 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
+[`pollora/harness`](https://github.com/Pollora/harness) is the set of rules, checked by machines, that every Pollora repository runs: code style, static analysis, architecture, tests, security, dependencies and the public contract. The same gates run on a developer's machine (`pollora-qa`), in a coding agent's hooks and in CI, so a change that breaks a rule is stopped before it is merged. This page describes version 0.1.61 of the harness: how to adopt it, which rules it enforces, how to read a failure and how to take an exemption.
 
 It is a development tool. Install it with `--dev`; nothing of it ships to the sites that run your code. It constrains the code of the framework, the packages and the plugins, never how a Pollora project is written.
 
@@ -49,12 +49,12 @@ CI runs the reusable workflow, pinned to a release tag. `init` writes the call f
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.61
     permissions:
       contents: read
 ```
 
-The workflow tag and the Composer constraint name the same release: `composer require --dev pollora/harness` writes `^0.1.60` next to a workflow called at `@v0.1.60`. They move together, see [Moving to a new harness version](#moving-to-a-new-harness-version).
+The workflow tag and the Composer constraint name the same release: `composer require --dev pollora/harness` writes `^0.1.61` next to a workflow called at `@v0.1.61`. They move together, see [Moving to a new harness version](#moving-to-a-new-harness-version).
 
 `php-package.yml` runs the quality gates, a test matrix (PHP 8.3 and 8.4, lowest and stable dependencies), a gitleaks scan, the PHP API comparison and, when `.harness.json` lists `framework` under `downstream` (core packages), the **downstream** job that runs the framework's tests against the change.
 
@@ -65,7 +65,7 @@ A template (the skeleton, a theme, a plugin or module template) cannot carry `po
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/template.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/template.yml@v0.1.61
     with:
       mode: enforce   # observe reports and never blocks
       observed: ''    # among secrets, style, security, audit, ratchet
@@ -150,7 +150,7 @@ The rules live in the Composer package, not only in the workflow.
 
 | Repository | What CI installs |
 | --- | --- |
-| No `composer.lock`, workflow called at a release tag (`@v0.1.60`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
+| No `composer.lock`, workflow called at a release tag (`@v0.1.61`) | That version, in the quality, test and WordPress integration jobs (`composer.json` is not changed) |
 | `composer.lock` committed | The quality job installs the locked version and warns when it differs from the tag. The jobs that run `composer update` resolve it anew |
 | Workflow called at a branch or a commit, a `dev-` constraint, or a runner that does not give the workflow its tag (GitHub Enterprise Server) | What Composer resolves, with a notice or a warning |
 
@@ -161,11 +161,11 @@ So without a lock, a new rule arrives with the pull request that raises the tag.
 The workflow tag and the Composer constraint name the same release, and they move in the same pull request:
 
 ```bash
-composer require --dev "pollora/harness:^0.1.60" --update-with-dependencies
+composer require --dev "pollora/harness:^0.1.61" --update-with-dependencies
 ```
 
 ```yaml
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.61
 ```
 
 `init` never overwrites a file, so the `uses:` line is edited by hand. Then:
@@ -178,6 +178,8 @@ composer require --dev "pollora/harness:^0.1.60" --update-with-dependencies
 
 A repository with no lock that stays on an old tag stays on the old CLI too, from `v0.1.40` on: nothing changes for it until it raises the tag.
 
+> **Upgrading from 0.1.60?** The mutation cache job reads `mutation.baseline` from the `.harness.json` of the branch it measures (it used to read the default branch's, so a budget set on `develop` was ignored by the nightly run), saves its scores after every file, and logs its progress and the machine's memory and disk. `mutation.baseline.shards`, `processes` and `checkpoint_minutes` are new and optional; with none of them set the job is as before, on one runner. See [A cache of the base scores](#a-cache-of-the-base-scores-mutationbaseline).
+
 > **Upgrading from 0.1.47?** SEC-10 to SEC-13 block in `enforce` mode since 0.1.48 (the *Security patterns (observed)* step is gone: *Security patterns* runs them). The secret scan reads the history of the change, not every branch (0.1.49). ARCH-01 reads the Domain code from its tokens and sees Illuminate however Laravel is installed, and a module named like a layer is no longer read as one (0.1.50, 0.1.54). QA-05 reads a class declared in another class's file, reports a check it could not run as a warning, and fails with the error when the tool stops (0.1.51); it is fast again (0.1.52). A recorded `ratchet.msi` fails the *Ratchet* step when the whole run gives no score (0.1.53). Since 0.1.57 the Rector preset skips `ServerVariableToRequestFacadeRector` and `CanonicalHeaderNameRector`; since 0.1.59 it adds the Laravel sets only where Eloquent is installed; since 0.1.60 it skips, outside the `project` profile, the rules that move a model's properties and scopes to Laravel 13 attributes, which applications override. The WordPress integration job downloads the zip of core (0.1.58).
 
 > **Upgrading from 0.1.34?** CONV-09, PERF-01 and PERF-07 block in `enforce` mode since 0.1.35, and `harness / Result` (0.1.40) is the check to require. A mutation score the harness cannot trust is refused instead of read as a result (0.1.35, 0.1.41, 0.1.42). Since 0.1.44 the Rector preset skips `InlineIfToExplicitIfRector`, which would rewrite the `defined('ABSPATH') || exit;` guard of WordPress files; a repository that wants the rule removes the skip in its own `rector.php`. Since 0.1.45 the QA-05 job fails when its tool fails, where it used to stay green: see [The public surface](#the-public-surface).
@@ -189,7 +191,7 @@ The quality job stops after 30 minutes, and GitHub shows a timed-out job as canc
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.61
     with:
       quality-timeout-minutes: 90
 ```
@@ -382,6 +384,10 @@ SEC-08 (gitleaks) names the secret's location and hides its value: rotate the se
 
 An exemption is written down, with its reason, in a place a reviewer sees. `.harness.json` is a protected file (QA-02): a person adds an entry, an agent does not. `init` and `ratchet --update` keep your entries.
 
+### The protected files and CODEOWNERS
+
+QA-02 protects three files: `.harness.json`, `phpstan-baseline.neon` and `api-surface.json`. The agent hooks stop an agent that edits one. In the Pollora repositories a `.github/CODEOWNERS` file also names a person as the owner of those files, and only of those that the repository has. It records who answers for a threshold, and GitHub shows that owner on a pull request that touches one. It does not make a review mandatory: the setting that requires a code owner's approval is not turned on, so the file blocks no merge. What blocks a merge is `harness / Result`. GitHub reads CODEOWNERS from the default branch, so a repository that works on `develop` has the owner on its pull requests once the file reaches the default branch with a release.
+
 ### A command that keeps its name (`allow_commands`, CONV-06)
 
 A package whose commands are named for the tool (`new`, `nectar:mcp`) cannot take the `pollora:` prefix without a breaking change. One entry per command, or per family of names, each with a `reason`:
@@ -514,7 +520,23 @@ Measuring each changed file twice is slow on a large repository. A cache of the 
 "mutation": { "scope": "changed-relative", "baseline": { "branch": "develop", "max_age_days": 7, "minutes": 300 } }
 ```
 
-`branch` is required; the two others are optional. A scheduled job calls the reusable workflow `mutation-baseline.yml` (with `contents: write`). It runs `pollora-qa mutation-baseline`, which measures the source files of `branch` one at a time within the budget and pushes the scores to the branch `harness/mutation-baseline` (a new commit each time, never forced). The *Quality gates* job fetches that branch on a pull request, from the repository and never from the pull request, and passes it to `check --mutation-baseline=FILE`.
+`branch` is required; the others are optional. A scheduled job calls the reusable workflow `mutation-baseline.yml` (with `contents: write`). It runs `pollora-qa mutation-baseline`, which measures the source files of `branch` one at a time within the budget and pushes the scores to the branch `harness/mutation-baseline` (a new commit each time, never forced). The *Quality gates* job fetches that branch on a pull request, from the repository and never from the pull request, and passes it to `check --mutation-baseline=FILE`.
+
+A scheduled workflow runs from the default branch, but its settings come from the `.harness.json` of `branch`, the branch being measured (since 0.1.61). A key that `branch` does not set falls back to the default branch's file, then to its default value, so a budget raised or lowered on `develop` applies to the night's run without waiting for a release to the default branch.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `minutes` | 300 | Budget of one job, in minutes (1 to 330; a GitHub job stops at 360) |
+| `max_age_days` | 7 | Age after which a pull request reports the cache as old (it is still used) |
+| `shards` | 1 | 1 to 16. Splits the job into that many parallel jobs; a file belongs to the share `crc32(path) % shards`, so shares never overlap and a file keeps its share from one night to the next |
+| `processes` | not set | Caps the workers of Pest's `--parallel` while the cache is measured |
+| `checkpoint_minutes` | 20 | How often the partial cache is pushed |
+
+The cache is saved as the run goes, not at the end. It is written after every file (a temporary file, then a rename) and pushed every `checkpoint_minutes` and when the run ends. A push is merged into what the branch already holds: no measure is lost, a cache measured at an older commit never replaces a newer one, and a refused push is merged again and retried, never forced. A step that always runs pushes what a stopped runner left behind (`pollora-qa mutation-baseline-publish`), so a runner stopped from outside costs at most the file being measured.
+
+The log of the job shows a line per file (path, score, killed and survived mutants, seconds), a summary every ten files with the time left, and every minute the time, the memory, the disk, the size of Pest's temporary mutants and the five heaviest processes (`[monitor]`). Pest's temporary mutants are emptied between two files.
+
+By hand, `pollora-qa mutation-baseline` takes `--shard=N/M`, `--processes=N`, `--checkpoint-minutes=N`, `--store=BRANCH` and `--publish`.
 
 - A cached score counts as the base's only when the cache measured the very blob the file has on the base (`[base from the cache]`).
 - A file the cache does not list reached the branch after it: it is new, held to `min`.
@@ -529,7 +551,7 @@ On a `pull_request` event, a repository that recorded `ratchet.msi` and sets no 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.61
     with:
       mutation-on-pull-request: all   # changed (default) or all
 ```
@@ -581,7 +603,7 @@ Tests that double WordPress are fast but cannot show what only a real one does: 
 ```yaml
 jobs:
   harness:
-    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.60
+    uses: Pollora/harness/.github/workflows/php-package.yml@v0.1.61
     with:
       wordpress-integration: tests/Integration    # the suite; empty (default) = off
       wordpress-version: latest                   # latest (default), nightly, 6.9, 6.9.1
