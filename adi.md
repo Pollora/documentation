@@ -409,6 +409,22 @@ Adi::agent('alt-writer')->timeSaved(5); // or #[EstimatedTimeSaved(minutes: 5)] 
 
 AdiTrainer shows the same figures on its **Usage** screen.
 
+## Outside assistants
+
+An assistant connected to the site, such as Claude through MCP Connector, can hand work to agents as the person it is connected as.
+
+| Ability | Does | Right |
+|---|---|---|
+| `adi/list-agents` | The agents and missions that can be given work | `adi_run_tasks` |
+| `adi/run-agent` | Gives a task, returns the run id | `adi_run_tasks` |
+| `adi/start-mission` | Starts a mission | `adi_run_tasks` |
+| `adi/get-run` | Where a run or mission run stands, what it answered and proposes | your own, or `adi_view` |
+| `adi/cancel-run` | Stops a run or mission run | your own, or `adi_approve` |
+
+To connect one: run MCP Connector 3.2 or later, select the `adi/*` abilities in its settings, and grant `adi:run` on the consent screen. A token without that scope is refused, even one that may write. An application connected earlier must be connected again.
+
+Nothing approves here: what waits for a person is decided in AdiTrainer. The agents work within your rights and their approval rules, and spend the budget of the site. Their work can also be held to a monthly amount of its own, on the **Budgets** screen. The journal names it.
+
 ## REST API
 
 `adi/v1` is what AdiTrainer and integrations use. Register both halves when your code boots:
