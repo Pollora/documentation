@@ -91,17 +91,31 @@ They stay before the trailing-slash and front-controller rules. `cms/` is exclud
 
 Verified on Apache 2.4.67 + PHP-FPM 8.4 with a real two-site network (`multi.test`, site `/site2/`): before, `/site2/wp-login.php` 302 to itself, assets 404; after, login page titled "Site Two", login then dashboard "Dashboard < Site Two", `options-general.php` shows "Site Two", `/site2/wp-admin` 301 to `/site2/wp-admin/`, assets 200, `/cms/wp-login.php` and `/cms/wp-admin/` unchanged, a missing file stays a 404 of the site, and with the block commented out every answer is identical to before.
 
-### nginx (not tested: nginx was not available)
+### nginx
+
+Enable these rules **only on a sub-directory network**, not on a single site or a subdomain network. As with Apache, a normal single-site page can use the slug `wp-admin` under another page, so the rule is not inert.
 
 In the `server` block, before `location /`:
 
 ```nginx
 rewrite ^/(?!cms/)([_0-9a-zA-Z-]+)/wp-admin$ /$1/wp-admin/ permanent;
-rewrite ^/(?!cms/)[_0-9a-zA-Z-]+/((wp-admin|wp-includes)(/.*)?|(wp-login|wp-signup|wp-activate|wp-comments-post|wp-cron|xmlrpc)\.php)$ /cms/$1 last;
+set $pollora_ms_target "";
+if ($uri ~ "^/(?!cms/)[_0-9a-zA-Z-]+/((?:wp-admin|wp-includes)(?:/.*)?|(?:wp-login|wp-signup|wp-activate|wp-comments-post|wp-cron|xmlrpc)\.php)$") {
+    set $pollora_ms_target /cms/$1;
+}
+if (-e $document_root$pollora_ms_target) {
+    rewrite ^/(?!cms/)[_0-9a-zA-Z-]+/((?:wp-admin|wp-includes)(?:/.*)?|(?:wp-login|wp-signup|wp-activate|wp-comments-post|wp-cron|xmlrpc)\.php)$ /cms/$1 last;
+}
 ```
 
-`rewrite ... last` restarts the location search on `/cms/...`: the usual `location /` (`try_files $uri $uri/ /index.php?$query_string`) serves assets and the directory index, and the `location ~ \.php$` block runs the PHP file. `$request_uri` is not changed by `rewrite`, so with `fastcgi_param REQUEST_URI $request_uri;` (in `fastcgi_params`) WordPress sees `/site2/wp-admin/`. With DDEV (`nginx-fpm`), put the two lines in a file of `.ddev/nginx/` (snippets included in the server block) and `ddev restart`. Not verified: the nginx syntax, the `.ddev/nginx` placement.
+The first rule adds the slash to a sub-site's admin directory. The file-existence guard keeps missing targets on the existing server's route; `rewrite ... last` restarts the location search on `/cms/...`. Ensure the ordinary `location /` serves static assets and the directory index (for example, `index index.php; try_files $uri $uri/ /index.php?$query_string;`). In the tested PHP location, `try_files $uri /index.php?$query_string;` sends missing scripts to the front controller instead, and `fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;` identifies the resolved script. If the PHP location instead uses `try_files $uri =404;`, a missing PHP path can produce the web server's own 404. Keep the rest of the server configuration intact.
+
+`$request_uri` is not changed by `rewrite`, so with `fastcgi_param REQUEST_URI $request_uri;` (in `fastcgi_params`), WordPress sees the original `/site2/...` URL and chooses the correct site.
+
+Verified locally on nginx 1.30.9 + PHP-FPM 8.6.1, MySQL 8.4.13, WordPress 7.2.0 and the Pollora v13.50.1 skeleton against the framework development branch. A real two-site network reproduced the login self-redirect and CSS 404 without the rules. With the rules, the network owner and the site administrator both signed in through the sub-site login, saw Site Two's dashboard and name in General Settings, and loaded its stylesheet. The owner could open Site Two's record in Network Admin; the site administrator was refused with WordPress's permission message. The main site's admin paths and REST index were unchanged, and missing files remained 404 through the tested front-controller fallback. The disabled configuration also left a real single-site page `/about/wp-admin` unchanged; enabling the rule changed its response, which is why it must stay opt-in.
+
+With DDEV (`nginx-fpm`), the intended location for a server-block snippet is `.ddev/nginx/` followed by `ddev restart`; that placement has not been verified here. Production hosting, proxy behavior and other server configurations remain outside this test.
 
 ## Not verified
 
-The `--network` option of the schedule commands (read in code, not run), subdomain configurations beyond the three-host test above, WP-CLI with `--url`, WooCommerce and other plugins in a network, a real browser across real hostnames for the Laravel session cookie, session drivers other than `database`, the nginx rules above, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
+The `--network` option of the schedule commands (read in code, not run), subdomain configurations beyond the three-host test above, WP-CLI with `--url`, WooCommerce and other plugins in a network, a real browser across real hostnames for the Laravel session cookie, session drivers other than `database`, the DDEV nginx placement, Apache with `mod_php` or CGI (only PHP-FPM was run), sites with a path that contains a dot or a capital (`[_0-9a-zA-Z-]` as WordPress's own network rules).
