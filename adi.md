@@ -112,7 +112,7 @@ A trigger only queues the run: no model is called in the request that triggers.
 |---|---|
 | `Stop` (default) | It ends, over budget |
 | `Downgrade` | It carries on with a model of a lower tier the data may still go to, and ends when none fits |
-| `Alert` | It goes past the caps of the agent and of the run; those of the site and of outside assistants still stop it |
+| `Alert` | It goes past the caps of the agent and of the run, and the monthly cap warns; those of the site and of outside assistants still stop it. With no monthly cap, that of the run stops it |
 | `Ask` | Not available yet: it stops |
 
 The first debit of a month that takes the site, an agent or the work of outside assistants to the alert threshold (80 % by default) fires `adi/budget/alert` once, with the scope (`site`, `agent` or `delegated`), the agent id or `null`, what is spent and the cap. AdiTrainer e-mails the site administrator.
@@ -121,9 +121,9 @@ The first debit of a month that takes the site, an agent or the work of outside 
 
 A write is refused when saving it would also strip HTML from a field the call leaves alone, which happens when the agent user, or who asked for the run, may not save unfiltered HTML.
 
-An ability that returns what third parties wrote (comments, orders, form entries) declares `'untrusted' => true` in its `meta`. Its results reach the model named as data, and once a run has read such content, every write it asks for waits for a person.
+An ability that returns what third parties wrote (comments, orders, form entries) declares `'untrusted' => true` in its `meta`. Its results reach the model named as data, and once a run has read such content, every write it asks for waits for a person. In a mission, the steps that come after one that read such content are held the same way.
 
-What a model writes, answer or arguments, loses the external links it was not given, which become `#link-removed`. A link stays when it goes to the site, to a domain allowed in the settings, or when the run read it, character for character.
+What a model writes, answer or arguments, loses the external links it was not given, which become `#link-removed`. A link stays when it goes to the site, to a domain allowed in the settings, or when the run read that whole address, character for character: a part of it was not given. Addresses are read as a browser reads them (HTML attributes, Markdown destinations, style sheets, tabs and line breaks, missing slashes, the escapes of a JSON answer).
 
 Model calls are also capped per minute, 30 for an agent and 60 for the site with `WpdbCallRate` (table: `RateSchema`), given to `ExecuteRun` as `rate`. A run waits for the next minute, and ends if that would pass its time limit.
 
@@ -350,7 +350,7 @@ Creating and editing are locked on a production site (`wp_get_environment_type()
 
 ## Budgets set from the admin
 
-`EffectiveBudgets` gives the cap of the site, the alert threshold (80% by default) and the price of each model: what the code sets comes first and cannot be changed from the admin; for the rest, what was saved applies. Saved settings that cannot be read spend nothing. A run keeps the cap it started with. The threshold is shown on screens; nothing is sent by e-mail.
+`EffectiveBudgets` gives the cap of the site, the alert threshold (80% by default) and the price of each model: what the code sets comes first and cannot be changed from the admin; for the rest, what was saved applies. Saved settings that cannot be read spend nothing. A run keeps the cap it started with. Reaching the threshold fires `adi/budget/alert` once a month for each envelope.
 
 ## Models and retention set from the admin
 
